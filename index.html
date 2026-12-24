@@ -110,6 +110,10 @@
             <label class="block text-xs font-semibold text-slate-700 mb-1" data-i18n="password_label">Password</label>
             <input id="signup-password" type="password" required minlength="4" placeholder="••••" class="w-full px-3.5 py-2.5 text-sm border border-indigo-100 bg-slate-50/50 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 focus:bg-white transition" />
           </div>
+          <label class="flex items-center gap-2 text-xs font-medium text-slate-600 cursor-pointer select-none">
+            <input id="signup-remember" type="checkbox" checked class="w-4 h-4 rounded border-indigo-300 text-indigo-600 focus:ring-indigo-500" />
+            <span data-i18n="remember_login">Remember Login</span>
+          </label>
           <div id="signup-error" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></div>
           <button type="submit" class="w-full py-2.5 px-4 rounded-xl brand-gradient brand-gradient-hover text-white text-sm font-semibold shadow-md shadow-indigo-500/25 transition flex items-center justify-center gap-2">
             <i data-lucide="key-round" class="w-4 h-4"></i>
@@ -127,6 +131,10 @@
             <label class="block text-xs font-semibold text-slate-700 mb-1" data-i18n="password_label">Password</label>
             <input id="login-password" type="password" required placeholder="••••" class="w-full px-3.5 py-2.5 text-sm border border-indigo-100 bg-slate-50/50 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 focus:bg-white transition" />
           </div>
+          <label class="flex items-center gap-2 text-xs font-medium text-slate-600 cursor-pointer select-none">
+            <input id="login-remember" type="checkbox" checked class="w-4 h-4 rounded border-indigo-300 text-indigo-600 focus:ring-indigo-500" />
+            <span data-i18n="remember_login">Remember Login</span>
+          </label>
           <div id="login-error" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></div>
           <button type="submit" class="w-full py-2.5 px-4 rounded-xl brand-gradient brand-gradient-hover text-white text-sm font-semibold shadow-md shadow-indigo-500/25 transition flex items-center justify-center gap-2">
             <i data-lucide="log-in" class="w-4 h-4"></i>
@@ -142,7 +150,7 @@
     <!-- Colorful Top Bar -->
     <header class="h-14 shrink-0 border-b border-indigo-100 px-3 sm:px-4 flex items-center justify-between bg-white/90 backdrop-blur-md z-20">
       <div class="flex items-center gap-2.5 min-w-0">
-        <button id="mobile-menu-btn" type="button" class="md:hidden p-2 rounded-lg hover:bg-indigo-50 text-indigo-700">
+        <button id="mobile-menu-btn" type="button" title="Chats" class="p-2 rounded-lg hover:bg-indigo-50 text-indigo-700">
           <i data-lucide="menu" class="w-5 h-5"></i>
         </button>
         <img src="/icon.png" alt="BlankWork" class="w-8 h-8 rounded-xl shadow-sm object-cover shrink-0" />
@@ -171,7 +179,7 @@
     <!-- Body -->
     <div class="flex-1 flex overflow-hidden relative">
       <!-- Compact Sidebar (Connections List) -->
-      <aside id="sidebar" class="w-64 shrink-0 border-r border-indigo-100 bg-white/85 backdrop-blur-md flex flex-col absolute md:relative inset-y-0 left-0 z-30 transform -translate-x-full md:translate-x-0 transition-transform duration-200">
+      <aside id="sidebar" class="w-64 shrink-0 border-r border-indigo-100 bg-white/95 backdrop-blur-md flex flex-col absolute inset-y-0 left-0 z-30 transform -translate-x-full transition-transform duration-200 shadow-xl">
         <!-- User Mini Header -->
         <div class="p-3 border-b border-indigo-100 flex items-center gap-2.5 bg-gradient-to-r from-indigo-50/70 via-violet-50/70 to-cyan-50/70">
           <div id="me-avatar" class="w-9 h-9 rounded-full brand-gradient text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-sm"></div>
@@ -203,7 +211,7 @@
       </aside>
 
       <!-- Mobile backdrop -->
-      <div id="sidebar-backdrop" class="hidden md:hidden fixed inset-0 bg-indigo-950/20 z-20"></div>
+      <div id="sidebar-backdrop" class="hidden fixed inset-0 bg-indigo-950/20 z-20"></div>
 
       <!-- Center Area -->
       <main class="flex-1 flex flex-col min-w-0 overflow-hidden bg-white/60">
@@ -257,6 +265,12 @@
                 <span data-i18n="open_btn">Open</span>
               </button>
             </form>
+
+            <!-- Recent Chats (only visible when chats exist, preserves full history) -->
+            <div id="recent-chats-box" class="hidden pt-2 border-t border-indigo-100 space-y-2">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-500" data-i18n="recent_chats">Recent Chats</div>
+              <div id="recent-chats-list" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+            </div>
           </div>
         </div>
 
@@ -264,7 +278,10 @@
         <div id="active-workspace" class="hidden flex-1 flex flex-col min-h-0 overflow-hidden bg-white">
           <!-- Subheader -->
           <div class="h-14 shrink-0 border-b border-indigo-100 px-3 sm:px-4 flex items-center justify-between gap-2 bg-white">
-            <div class="flex items-center gap-2.5 min-w-0">
+            <div class="flex items-center gap-2 min-w-0">
+              <button id="back-to-code-btn" type="button" title="Back" class="p-1.5 rounded-xl hover:bg-indigo-50 text-indigo-700 transition shrink-0">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+              </button>
               <div id="peer-avatar" class="w-9 h-9 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-sm"></div>
               <div class="min-w-0">
                 <div class="flex items-center gap-2">
@@ -483,7 +500,9 @@
         chat: 'Chat',
         open_sheet: 'Sheet',
         notes: 'Notes',
-        send: 'Send'
+        send: 'Send',
+        remember_login: 'Remember Login',
+        recent_chats: 'Recent Chats'
       },
       te: {
         get_code_tab: 'కోడ్ పొందండి',
@@ -503,7 +522,9 @@
         chat: 'చాట్',
         open_sheet: 'షీట్',
         notes: 'నోట్స్',
-        send: 'పంపండి'
+        send: 'పంపండి',
+        remember_login: 'లాగిన్ గుర్తుంచుకో (Remember Login)',
+        recent_chats: 'ఇటీవలి చాట్స్'
       }
     };
     let currentLang = 'en';
@@ -577,14 +598,16 @@
 
     store = loadStore();
 
-    function generateUniqueCode(nameOrId) {
-      const letters = (nameOrId.replace(/[^a-zA-Z]/g, '').toUpperCase() + 'XX').slice(0, 2);
-      let code;
-      do {
-        const num = Math.floor(1000 + Math.random() * 9000);
-        code = `BW-${num}-${letters}`;
-      } while (store.users.some(u => u.unique_code === code));
-      return code;
+    function generateUniqueCode(userId, displayName) {
+      const cleanId = String(userId || '').trim().toLowerCase();
+      const letters = ((String(displayName || cleanId).replace(/[^a-zA-Z]/g, '').toUpperCase()) + 'XX').slice(0, 2);
+      let h = 2166136261;
+      for (let i = 0; i < cleanId.length; i++) {
+        h ^= cleanId.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      const num = 1000 + ((h >>> 0) % 9000);
+      return `BW-${num}-${letters}`;
     }
 
     // =========================================================================
@@ -1132,7 +1155,7 @@
         return;
       }
       errEl.classList.add('hidden');
-      const code = generateUniqueCode(name || uid);
+      const code = generateUniqueCode(uid, name);
       const newUser = { user_id: uid, password_hash: hashPassword(pw), display_name: name, unique_code: code, created_at: new Date().toISOString() };
       store.users.push(newUser);
       saveStore();
@@ -1394,7 +1417,7 @@
           });
           errEl.classList.add('hidden');
           if (!store.users.some(u => u.user_id === data.peer.user_id)) store.users.push(data.peer);
-          store.messages = store.messages.filter(m => m.room_key !== data.room_key).concat(data.messages || []);
+          mergeRoomMessages(data.room_key, data.messages || []);
           store.sheet_cells = store.sheet_cells.filter(c => c.room_key !== data.room_key).concat(data.sheet_cells || []);
           store.notes = store.notes.filter(n => n.room_key !== data.room_key);
           if (data.notes) store.notes.push({ room_key: data.room_key, content: data.notes });
@@ -1420,7 +1443,7 @@
         try {
           const res = await fetch(`/api/room/${encodeURIComponent(liveRoomKey)}`);
           const data = await res.json();
-          store.messages = store.messages.filter(m => m.room_key !== liveRoomKey).concat(data.messages || []);
+          mergeRoomMessages(liveRoomKey, data.messages || []);
           store.sheet_cells = store.sheet_cells.filter(c => c.room_key !== liveRoomKey).concat(data.sheet_cells || []);
           store.notes = store.notes.filter(n => n.room_key !== liveRoomKey);
           if (data.notes) store.notes.push({ room_key: liveRoomKey, content: data.notes });
@@ -1451,7 +1474,11 @@
       });
 
       socket.on('new_message', msg => {
-        store.messages.push(msg);
+        const dup = store.messages.some(m => String(m.id) === String(msg.id) && m.created_at === msg.created_at);
+        if (!dup) {
+          store.messages.push(msg);
+          saveStore(store, false);
+        }
         if (currentUser && activePeer && roomKeyFor(currentUser.user_id, activePeer.user_id) === msg.room_key) {
           renderMessages();
         }
@@ -1898,6 +1925,170 @@
       });
 
     }
+
+
+    // =========================================================================
+    // 11. Remember Login Session + Persistent Chat History (Zero Reset)
+    // =========================================================================
+    const SESSION_KEY = 'blankwork_saved_session_v1';
+
+    function saveRememberedSession(user, remember) {
+      try {
+        if (remember && user) {
+          localStorage.setItem(SESSION_KEY, JSON.stringify({
+            user_id: user.user_id,
+            display_name: user.display_name,
+            unique_code: user.unique_code,
+            last_peer_id: activePeer ? activePeer.user_id : null,
+            last_peer_role: activeRole || 'Friend'
+          }));
+        } else {
+          localStorage.removeItem(SESSION_KEY);
+        }
+      } catch (e) {}
+    }
+
+    function updateRememberedPeer(peerUid, role) {
+      try {
+        const raw = localStorage.getItem(SESSION_KEY);
+        if (!raw) return;
+        const sess = JSON.parse(raw);
+        sess.last_peer_id = peerUid || null;
+        sess.last_peer_role = role || 'Friend';
+        localStorage.setItem(SESSION_KEY, JSON.stringify(sess));
+      } catch (e) {}
+    }
+
+    function mergeRoomMessages(roomKey, serverMessages) {
+      const existing = store.messages.filter(m => m.room_key === roomKey);
+      const map = new Map();
+      existing.forEach(m => map.set(String(m.id) + '|' + m.created_at, m));
+      (serverMessages || []).forEach(m => map.set(String(m.id) + '|' + m.created_at, m));
+      const merged = Array.from(map.values()).sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+      store.messages = store.messages.filter(m => m.room_key !== roomKey).concat(merged);
+      saveStore(store, false);
+    }
+
+    function renderRecentChats() {
+      const box = document.getElementById('recent-chats-box');
+      const wrap = document.getElementById('recent-chats-list');
+      if (!box || !wrap || !currentUser) return;
+      const list = store.contacts.filter(c => c.owner_id === currentUser.user_id);
+      if (list.length === 0) {
+        box.classList.add('hidden');
+        wrap.innerHTML = '';
+        return;
+      }
+      box.classList.remove('hidden');
+      wrap.innerHTML = list.map(c => {
+        const peer = store.users.find(u => u.user_id === c.peer_user_id);
+        if (!peer) return '';
+        return `<button type="button" data-recent-uid="${escapeHtml(peer.user_id)}" data-recent-role="${escapeHtml(c.role)}"
+          class="recent-chat-btn w-full flex items-center justify-between px-3 py-2 rounded-xl bg-indigo-50/60 hover:bg-indigo-100/80 border border-indigo-100 transition text-left">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 rounded-full ${avatarColor(peer.user_id)} text-white text-xs font-bold flex items-center justify-center shrink-0">${escapeHtml(avatarInitials(peer.display_name))}</div>
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900 truncate">${escapeHtml(peer.display_name)}</div>
+              <div class="text-[10px] font-mono-code text-indigo-600">${escapeHtml(peer.unique_code)}</div>
+            </div>
+          </div>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${c.role === 'Guest' ? 'bg-amber-100 text-amber-800' : 'bg-indigo-100 text-indigo-700'}">${escapeHtml(c.role)}</span>
+        </button>`;
+      }).join('');
+
+      wrap.querySelectorAll('.recent-chat-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectPeer(btn.getAttribute('data-recent-uid'), btn.getAttribute('data-recent-role'));
+        });
+      });
+    }
+
+    // Hook renderContacts to also keep recent chats synced
+    const _origRenderContacts = renderContacts;
+    renderContacts = function() {
+      _origRenderContacts();
+      renderRecentChats();
+    };
+
+    // Back button inside chat header: goes back to Paste Code without losing chat history
+    document.getElementById('back-to-code-btn').addEventListener('click', () => {
+      updateRememberedPeer(null, 'Friend');
+      showPasteScreen();
+      renderRecentChats();
+    });
+
+    // Clear remembered session ONLY on explicit Sign Out
+    document.getElementById('logout-btn').addEventListener('click', () => {
+      saveRememberedSession(null, false);
+    });
+
+    // Save remembered session when signing up or logging in
+    const _origEnterAppForRemember = enterApp;
+    enterApp = function(user) {
+      _origEnterAppForRemember(user);
+      const signupRem = document.getElementById('signup-remember');
+      const loginRem = document.getElementById('login-remember');
+      const isLoginVisible = !document.getElementById('login-form').classList.contains('hidden');
+      const shouldRemember = isLoginVisible ? (!loginRem || loginRem.checked) : (!signupRem || signupRem.checked);
+      if (shouldRemember) saveRememberedSession(user, true);
+      renderRecentChats();
+    };
+
+    // Remember active peer when opening a chat
+    const _origSelectPeerForRemember = selectPeer;
+    selectPeer = function(peerUid, role) {
+      updateRememberedPeer(peerUid, role);
+      return _origSelectPeerForRemember(peerUid, role);
+    };
+
+    // Auto-login on page load if Remember Login session exists!
+    (async function autoRestoreSession() {
+      try {
+        const raw = localStorage.getItem(SESSION_KEY);
+        if (!raw) return;
+        const sess = JSON.parse(raw);
+        if (!sess || !sess.user_id) return;
+
+        let userObj = { user_id: sess.user_id, display_name: sess.display_name || sess.user_id, unique_code: sess.unique_code };
+        if (typeof io !== 'undefined' && location.protocol.startsWith('http')) {
+          try {
+            const res = await fetch('/api/session', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(userObj)
+            });
+            if (res.ok) {
+              const data = await res.json();
+              if (data && data.user) userObj = data.user;
+            }
+          } catch (e) {}
+        }
+        if (!store.users.some(u => u.user_id === userObj.user_id)) {
+          store.users.push({ ...userObj, password_hash: hashPassword('saved_' + userObj.user_id), created_at: new Date().toISOString() });
+          saveStore(store, false);
+        }
+        enterApp(userObj);
+        if (typeof io !== 'undefined' && location.protocol.startsWith('http')) {
+          try {
+            const cRes = await fetch(`/api/contacts/${encodeURIComponent(userObj.user_id)}`);
+            const cData = await cRes.json();
+            if (cData && Array.isArray(cData.contacts)) {
+              cData.contacts.forEach((p, idx) => {
+                if (!store.users.some(u => u.user_id === p.user_id)) store.users.push(p);
+                if (!store.contacts.some(c => c.owner_id === userObj.user_id && c.peer_user_id === p.user_id)) {
+                  store.contacts.push({ id: idx + 1, owner_id: userObj.user_id, peer_user_id: p.user_id, peer_code: p.unique_code, role: p.role });
+                }
+              });
+              saveStore(store, false);
+              renderContacts();
+            }
+          } catch (e) {}
+        }
+        if (sess.last_peer_id && store.users.some(u => u.user_id === sess.last_peer_id)) {
+          selectPeer(sess.last_peer_id, sess.last_peer_role || 'Friend');
+        }
+      } catch (e) {}
+    })();
 
   </script>
 </body>

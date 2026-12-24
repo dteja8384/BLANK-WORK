@@ -67,14 +67,13 @@ function roomKeyFor(a, b) {
   return [a, b].sort().join('__');
 }
 
-function generateUniqueCode(nameOrId) {
-  const letters = (nameOrId.replace(/[^a-zA-Z]/g, '').toUpperCase() + 'XX').slice(0, 2);
-  let code;
-  do {
-    const num = Math.floor(1000 + Math.random() * 9000);
-    code = `BW-${num}-${letters}`;
-  } while (store.users.some(u => u.unique_code === code));
-  return code;
+function generatePermanentCode(userId, displayName) {
+  const cleanId = String(userId || '').trim().toLowerCase();
+  const letters = ((String(displayName || cleanId).replace(/[^a-zA-Z]/g, '').toUpperCase()) + 'XX').slice(0, 2);
+  // Deterministic hash from user_id so the same user ALWAYS keeps the exact same permanent unique code
+  const hashHex = crypto.createHash('sha256').update('bw_perm_code_' + cleanId).digest('hex');
+  const num = 1000 + (parseInt(hashHex.slice(0, 8), 16) % 9000);
+  return `BW-${num}-${letters}`;
 }
 
 function publicUser(u) {
@@ -97,7 +96,7 @@ app.post('/api/signup', (req, res) => {
     user_id: uid,
     password_hash: hashPassword(pw),
     display_name: displayName,
-    unique_code: generateUniqueCode(displayName || uid),
+    unique_code: generatePermanentCode(uid, displayName),
     created_at: new Date().toISOString()
   };
   store.users.push(user);
@@ -111,6 +110,26 @@ app.post('/api/login', (req, res) => {
   const pw = String(password || '');
   const user = store.users.find(u => u.user_id === uid && u.password_hash === hashPassword(pw));
   if (!user) return res.status(401).json({ error: 'Invalid User ID or Password.' });
+  res.json({ user: publicUser(user) });
+});
+
+// Restore remembered session seamlessly (even after free-tier server sleep/restart)
+app.post('/api/session', (req, res) => {
+  const { user_id, display_name, unique_code, password_hash } = req.body || {};
+  const uid = String(user_id || '').trim().toLowerCase();
+  if (!uid) return res.status(400).json({ error: 'Invalid session' });
+  let user = store.users.find(u => u.user_id === uid);
+  if (!user) {
+    user = {
+      user_id: uid,
+      password_hash: password_hash || hashPassword('restored_' + uid),
+      display_name: String(display_name || uid).trim(),
+      unique_code: unique_code || generatePermanentCode(uid, display_name || uid),
+      created_at: new Date().toISOString()
+    };
+    store.users.push(user);
+    saveStore();
+  }
   res.json({ user: publicUser(user) });
 });
 
