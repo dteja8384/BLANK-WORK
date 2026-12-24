@@ -1,0 +1,1444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BlankWork</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script defer src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', 'Noto Sans Telugu', system-ui, -apple-system, sans-serif;
+      margin: 0;
+      background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 45%, #ecfeff 100%);
+      color: #0f172a;
+    }
+    .font-mono-code { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #c4b5fd; border-radius: 999px; }
+
+    .brand-gradient {
+      background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 55%, #ec4899 100%);
+    }
+    .brand-gradient-hover:hover {
+      background: linear-gradient(135deg, #4338ca 0%, #6d28d9 55%, #db2777 100%);
+    }
+    .code-gradient {
+      background: linear-gradient(135deg, #06b6d4 0%, #4f46e5 55%, #7c3aed 100%);
+    }
+
+    @keyframes eqPulse {
+      0%, 100% { transform: scaleY(0.35); }
+      50% { transform: scaleY(1); }
+    }
+    .eq-bar { animation: eqPulse 0.9s ease-in-out infinite; transform-origin: bottom; }
+    .eq-bar:nth-child(2) { animation-delay: 0.15s; }
+    .eq-bar:nth-child(3) { animation-delay: 0.3s; }
+    .eq-bar:nth-child(4) { animation-delay: 0.45s; }
+    .eq-bar:nth-child(5) { animation-delay: 0.2s; }
+
+    @keyframes softPing {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+    .live-dot { animation: softPing 1.8s ease-in-out infinite; }
+
+    .sheet-input {
+      width: 100%;
+      height: 100%;
+      border: none;
+      outline: none;
+      background: transparent;
+      padding: 6px 8px;
+      font-size: 13px;
+      color: #0f172a;
+    }
+    .sheet-input:focus {
+      background: #eef2ff;
+      box-shadow: inset 0 0 0 2px #6366f1;
+    }
+    .sheet-table th, .sheet-table td { border: 1px solid #e2e8f0; }
+  </style>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" href="/icon.png" />
+  <meta name="theme-color" content="#4f46e5" />
+  <script src="/socket.io/socket.io.js"></script>
+</head>
+<body class="h-screen overflow-hidden flex flex-col">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-[100] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- 1. AUTH SCREEN (Strictly Minimal: Sign In / Sign Up to Get Code only) -->
+  <div id="auth-screen" class="flex-1 overflow-y-auto flex items-center justify-center p-4 relative">
+    <!-- Subtle colorful ambient blobs -->
+    <div class="pointer-events-none fixed -top-24 -left-24 w-72 h-72 rounded-full bg-indigo-400/20 blur-3xl"></div>
+    <div class="pointer-events-none fixed -bottom-24 -right-24 w-80 h-80 rounded-full bg-fuchsia-400/20 blur-3xl"></div>
+
+    <div class="w-full max-w-sm relative z-10">
+      <div class="bg-white/90 backdrop-blur-md border border-indigo-100 rounded-3xl p-6 sm:p-7 shadow-xl shadow-indigo-500/10">
+        <!-- Logo + Lang Toggle -->
+        <div class="flex items-center justify-between mb-6">
+          <div class="flex items-center gap-3">
+            <img src="/icon.png" alt="BlankWork Logo" class="w-11 h-11 rounded-2xl shadow-md object-cover" />
+            <h1 class="text-xl font-bold bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 bg-clip-text text-transparent">BlankWork</h1>
+          </div>
+          <button id="auth-lang-btn" type="button" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition">
+            EN / తె
+          </button>
+        </div>
+
+        <!-- Tabs -->
+        <div class="flex p-1 bg-indigo-50/80 rounded-xl mb-5">
+          <button id="tab-signup" type="button" class="flex-1 py-2 text-xs sm:text-sm font-semibold rounded-lg brand-gradient text-white shadow-sm transition" data-i18n="get_code_tab">Get Code</button>
+          <button id="tab-login" type="button" class="flex-1 py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 hover:text-indigo-700 transition" data-i18n="sign_in">Sign In</button>
+        </div>
+
+        <!-- Sign Up Form (Default: Sign to Get Code) -->
+        <form id="signup-form" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1" data-i18n="display_name_label">Name</label>
+            <input id="signup-name" type="text" required placeholder="Your name" class="w-full px-3.5 py-2.5 text-sm border border-indigo-100 bg-slate-50/50 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 focus:bg-white transition" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1" data-i18n="user_id_label">User ID</label>
+            <input id="signup-userid" type="text" required placeholder="Create user ID" class="w-full px-3.5 py-2.5 text-sm border border-indigo-100 bg-slate-50/50 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 focus:bg-white transition" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1" data-i18n="password_label">Password</label>
+            <input id="signup-password" type="password" required minlength="4" placeholder="••••" class="w-full px-3.5 py-2.5 text-sm border border-indigo-100 bg-slate-50/50 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 focus:bg-white transition" />
+          </div>
+          <div id="signup-error" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></div>
+          <button type="submit" class="w-full py-2.5 px-4 rounded-xl brand-gradient brand-gradient-hover text-white text-sm font-semibold shadow-md shadow-indigo-500/25 transition flex items-center justify-center gap-2">
+            <i data-lucide="key-round" class="w-4 h-4"></i>
+            <span data-i18n="sign_to_get_code">Sign Up & Get Code</span>
+          </button>
+        </form>
+
+        <!-- Sign In Form -->
+        <form id="login-form" class="hidden space-y-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1" data-i18n="user_id_label">User ID</label>
+            <input id="login-userid" type="text" required placeholder="Enter user ID" class="w-full px-3.5 py-2.5 text-sm border border-indigo-100 bg-slate-50/50 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 focus:bg-white transition" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1" data-i18n="password_label">Password</label>
+            <input id="login-password" type="password" required placeholder="••••" class="w-full px-3.5 py-2.5 text-sm border border-indigo-100 bg-slate-50/50 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 focus:bg-white transition" />
+          </div>
+          <div id="login-error" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></div>
+          <button type="submit" class="w-full py-2.5 px-4 rounded-xl brand-gradient brand-gradient-hover text-white text-sm font-semibold shadow-md shadow-indigo-500/25 transition flex items-center justify-center gap-2">
+            <i data-lucide="log-in" class="w-4 h-4"></i>
+            <span data-i18n="sign_in">Sign In</span>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. MAIN APP SCREEN -->
+  <div id="app-screen" class="hidden flex-1 flex flex-col h-screen overflow-hidden">
+    <!-- Colorful Top Bar -->
+    <header class="h-14 shrink-0 border-b border-indigo-100 px-3 sm:px-4 flex items-center justify-between bg-white/90 backdrop-blur-md z-20">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button id="mobile-menu-btn" type="button" class="md:hidden p-2 rounded-lg hover:bg-indigo-50 text-indigo-700">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+        <img src="/icon.png" alt="BlankWork" class="w-8 h-8 rounded-xl shadow-sm object-cover shrink-0" />
+        <span class="font-bold text-sm bg-gradient-to-r from-indigo-600 to-fuchsia-600 bg-clip-text text-transparent truncate">BlankWork</span>
+      </div>
+
+      <!-- My Unique Code Pill + Actions -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button id="copy-top-code-btn" type="button" title="Copy Your Code" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-indigo-50 to-fuchsia-50 border border-indigo-200 text-indigo-700 hover:border-indigo-400 transition">
+          <span id="top-my-code" class="font-mono-code text-xs font-bold tracking-wider">BW-0000-XX</span>
+          <i data-lucide="copy" class="w-3.5 h-3.5 text-indigo-500"></i>
+        </button>
+        <button id="new-code-btn" type="button" title="Paste Code" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl brand-gradient brand-gradient-hover text-white text-xs font-semibold shadow-sm transition">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline" data-i18n="paste_code_btn">Code</span>
+        </button>
+        <button id="app-lang-btn" type="button" class="px-2 py-1.5 rounded-xl border border-indigo-100 bg-white text-indigo-700 text-xs font-semibold hover:bg-indigo-50 transition">
+          EN / తె
+        </button>
+        <button id="logout-btn" type="button" title="Sign Out" class="p-1.5 rounded-xl border border-rose-100 text-rose-500 hover:bg-rose-50 transition">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Body -->
+    <div class="flex-1 flex overflow-hidden relative">
+      <!-- Compact Sidebar (Connections List) -->
+      <aside id="sidebar" class="w-64 shrink-0 border-r border-indigo-100 bg-white/85 backdrop-blur-md flex flex-col absolute md:relative inset-y-0 left-0 z-30 transform -translate-x-full md:translate-x-0 transition-transform duration-200">
+        <!-- User Mini Header -->
+        <div class="p-3 border-b border-indigo-100 flex items-center gap-2.5 bg-gradient-to-r from-indigo-50/70 via-violet-50/70 to-cyan-50/70">
+          <div id="me-avatar" class="w-9 h-9 rounded-full brand-gradient text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-sm"></div>
+          <div class="min-w-0 flex-1">
+            <div id="me-name" class="text-sm font-bold text-slate-900 truncate"></div>
+            <div id="me-userid" class="text-[11px] font-mono-code text-indigo-600 truncate"></div>
+          </div>
+        </div>
+
+        <!-- Quick Paste Bar inside Sidebar -->
+        <div class="p-2.5 border-b border-indigo-100">
+          <button id="sidebar-paste-btn" type="button" class="w-full py-2 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+            <span data-i18n="paste_code_placeholder">Paste Code</span>
+          </button>
+        </div>
+
+        <!-- Filter Pills -->
+        <div class="px-2.5 pt-2.5 pb-1.5">
+          <div class="flex bg-indigo-50/70 p-0.5 rounded-lg">
+            <button type="button" data-filter="All" class="contact-filter-btn flex-1 py-1 text-[11px] font-semibold rounded-md bg-white text-indigo-700 shadow-sm">All</button>
+            <button type="button" data-filter="Friend" class="contact-filter-btn flex-1 py-1 text-[11px] font-semibold rounded-md text-slate-600 hover:text-indigo-700">Friend</button>
+            <button type="button" data-filter="Guest" class="contact-filter-btn flex-1 py-1 text-[11px] font-semibold rounded-md text-slate-600 hover:text-indigo-700">Guest</button>
+          </div>
+        </div>
+
+        <!-- Contacts -->
+        <div id="contacts-list" class="flex-1 overflow-y-auto px-2 py-1 space-y-1"></div>
+      </aside>
+
+      <!-- Mobile backdrop -->
+      <div id="sidebar-backdrop" class="hidden md:hidden fixed inset-0 bg-indigo-950/20 z-20"></div>
+
+      <!-- Center Area -->
+      <main class="flex-1 flex flex-col min-w-0 overflow-hidden bg-white/60">
+        <!-- PASTE CODE INTERFACE (Clean, Focused, Zero Clutter) -->
+        <div id="paste-screen" class="flex-1 flex flex-col items-center justify-center p-4 sm:p-6">
+          <div class="w-full max-w-md bg-white/95 backdrop-blur-md border border-indigo-100 rounded-3xl p-6 sm:p-7 shadow-xl shadow-indigo-500/10 space-y-5">
+            <!-- Your Code Banner -->
+            <div class="code-gradient rounded-2xl p-4 text-white flex items-center justify-between shadow-md">
+              <div>
+                <div class="text-[10px] uppercase tracking-wider font-semibold text-white/80" data-i18n="your_unique_code">Your Code</div>
+                <div id="card-my-code" class="font-mono-code text-lg font-bold tracking-wider mt-0.5">BW-0000-XX</div>
+              </div>
+              <button id="copy-card-code-btn" type="button" class="px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-xs font-semibold backdrop-blur-sm transition inline-flex items-center gap-1.5">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                <span data-i18n="copy">Copy</span>
+              </button>
+            </div>
+
+            <!-- Paste Code Form (Auto-opens chat on paste or submit!) -->
+            <form id="paste-code-form" class="space-y-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1.5" data-i18n="paste_code_label">Paste Code</label>
+                <div class="relative">
+                  <input id="main-code-input" type="text" required autocomplete="off" placeholder="BW-XXXX-XX" class="w-full px-4 py-3 text-base font-mono-code uppercase tracking-wider border-2 border-indigo-200 bg-indigo-50/30 rounded-2xl focus:outline-none focus:border-indigo-500 focus:bg-white transition" />
+                  <button id="paste-clipboard-btn" type="button" title="Paste" class="absolute right-2.5 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-indigo-100 hover:bg-indigo-200 text-indigo-700 text-xs font-semibold transition">
+                    Paste
+                  </button>
+                </div>
+              </div>
+
+              <!-- Role Toggle -->
+              <div class="grid grid-cols-2 gap-2.5">
+                <label class="cursor-pointer">
+                  <input type="radio" name="main-role" value="Friend" checked class="peer sr-only" />
+                  <div class="border-2 border-indigo-100 rounded-xl py-2.5 text-center text-xs font-bold text-slate-600 peer-checked:border-indigo-500 peer-checked:bg-indigo-50 peer-checked:text-indigo-700 transition">
+                    Friend
+                  </div>
+                </label>
+                <label class="cursor-pointer">
+                  <input type="radio" name="main-role" value="Guest" class="peer sr-only" />
+                  <div class="border-2 border-amber-100 rounded-xl py-2.5 text-center text-xs font-bold text-slate-600 peer-checked:border-amber-500 peer-checked:bg-amber-50 peer-checked:text-amber-700 transition">
+                    Guest
+                  </div>
+                </label>
+              </div>
+
+              <div id="paste-code-error" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></div>
+
+              <button type="submit" class="w-full py-3 px-4 rounded-2xl brand-gradient brand-gradient-hover text-white text-sm font-bold shadow-md shadow-indigo-500/25 transition flex items-center justify-center gap-2">
+                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                <span data-i18n="open_btn">Open</span>
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- ACTIVE PERSON CHAT + SHEET WORKSPACE -->
+        <div id="active-workspace" class="hidden flex-1 flex flex-col min-h-0 overflow-hidden bg-white">
+          <!-- Subheader -->
+          <div class="h-14 shrink-0 border-b border-indigo-100 px-3 sm:px-4 flex items-center justify-between gap-2 bg-white">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div id="peer-avatar" class="w-9 h-9 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-sm"></div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span id="peer-name" class="text-sm font-bold text-slate-900 truncate"></span>
+                  <span id="peer-role-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full"></span>
+                </div>
+                <div id="peer-code" class="text-[11px] font-mono-code text-indigo-500 truncate"></div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 sm:gap-2">
+              <button id="start-voice-call-btn" type="button" title="Voice Call" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold hover:bg-emerald-100 transition">
+                <i data-lucide="phone" class="w-3.5 h-3.5"></i>
+                <span class="hidden lg:inline" data-i18n="voice_call">Call</span>
+              </button>
+              <button id="start-video-call-btn" type="button" title="Video Call" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-sky-50 text-sky-700 border border-sky-200 text-xs font-semibold hover:bg-sky-100 transition">
+                <i data-lucide="video" class="w-3.5 h-3.5"></i>
+                <span class="hidden lg:inline" data-i18n="video_call">Video</span>
+              </button>
+              <div class="h-5 w-px bg-indigo-100 mx-0.5 hidden sm:block"></div>
+              <div class="flex bg-indigo-50/80 p-0.5 rounded-xl">
+                <button type="button" data-pane="split" class="pane-mode-btn hidden lg:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-indigo-700 shadow-sm">
+                  <i data-lucide="columns-2" class="w-3.5 h-3.5"></i>
+                  <span>Split</span>
+                </button>
+                <button type="button" data-pane="chat" class="pane-mode-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-indigo-700">
+                  <i data-lucide="message-square" class="w-3.5 h-3.5"></i>
+                  <span data-i18n="chat">Chat</span>
+                </button>
+                <button type="button" data-pane="sheet" class="pane-mode-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-indigo-700">
+                  <i data-lucide="table" class="w-3.5 h-3.5"></i>
+                  <span data-i18n="open_sheet">Sheet</span>
+                </button>
+                <button type="button" data-pane="notes" class="pane-mode-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-indigo-700">
+                  <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                  <span data-i18n="notes">Notes</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Panes -->
+          <div id="workspace-panes" class="flex-1 flex min-h-0 overflow-hidden">
+            <!-- CHAT PANE -->
+            <section id="chat-pane" class="flex flex-col min-w-0 flex-1 border-r border-indigo-100 bg-gradient-to-b from-indigo-50/30 via-white to-fuchsia-50/20">
+              <div id="messages-list" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+              <form id="chat-form" class="p-3 border-t border-indigo-100 bg-white flex items-center gap-2">
+                <input id="chat-input" type="text" placeholder="Message..." class="flex-1 px-4 py-2.5 text-sm border border-indigo-100 bg-indigo-50/30 rounded-2xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 focus:bg-white transition" />
+                <button type="submit" class="px-4 py-2.5 rounded-2xl brand-gradient brand-gradient-hover text-white text-sm font-semibold shadow-sm transition inline-flex items-center gap-1.5 shrink-0">
+                  <i data-lucide="send" class="w-4 h-4"></i>
+                  <span class="hidden sm:inline" data-i18n="send">Send</span>
+                </button>
+              </form>
+            </section>
+
+            <!-- OPEN SHEET & NOTES PANE -->
+            <section id="sheet-pane" class="flex flex-col min-w-0 flex-1 bg-white">
+              <div id="sheet-toolbar" class="h-11 shrink-0 border-b border-indigo-100 px-3 flex items-center justify-between gap-2 bg-gradient-to-r from-indigo-50/60 to-cyan-50/60">
+                <div class="flex items-center gap-2 min-w-0">
+                  <i data-lucide="table" class="w-4 h-4 text-indigo-600 shrink-0"></i>
+                  <span class="text-xs font-bold text-slate-800 truncate" data-i18n="open_sheet">Open Sheet</span>
+                  <span id="sheet-saved-badge" class="hidden sm:inline text-[10px] font-mono-code text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-md">Saved</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button id="add-row-btn" type="button" class="px-2.5 py-1 rounded-lg border border-indigo-200 bg-white text-[11px] font-semibold text-indigo-700 hover:bg-indigo-50 transition">+ Row</button>
+                  <button id="export-csv-btn" type="button" class="px-2.5 py-1 rounded-lg border border-cyan-200 bg-white text-[11px] font-semibold text-cyan-700 hover:bg-cyan-50 transition">CSV</button>
+                  <button id="clear-sheet-btn" type="button" class="px-2.5 py-1 rounded-lg border border-rose-200 bg-white text-[11px] font-semibold text-rose-600 hover:bg-rose-50 transition">Clear</button>
+                </div>
+              </div>
+
+              <!-- Formula Bar -->
+              <div id="formula-bar" class="h-9 shrink-0 border-b border-indigo-100 px-3 flex items-center gap-2 bg-white text-xs">
+                <span id="active-cell-label" class="font-mono-code font-bold text-indigo-700 w-10 text-center bg-indigo-50 rounded-md py-0.5">A1</span>
+                <span class="text-indigo-400 font-mono-code font-bold">fx</span>
+                <input id="formula-input" type="text" placeholder="Value or =SUM(B1:B5)" class="flex-1 font-mono-code text-xs outline-none text-slate-800" />
+              </div>
+
+              <!-- Grid -->
+              <div id="sheet-grid-wrapper" class="flex-1 overflow-auto">
+                <table class="sheet-table w-full border-collapse table-fixed min-w-[540px]">
+                  <thead id="sheet-thead" class="bg-indigo-50/50 sticky top-0 z-10"></thead>
+                  <tbody id="sheet-tbody"></tbody>
+                </table>
+              </div>
+
+              <!-- Notes -->
+              <div id="notes-wrapper" class="hidden flex-1 flex flex-col p-4 bg-white">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-bold text-indigo-900" data-i18n="notes">Notes</span>
+                  <span id="notes-status" class="text-[11px] text-emerald-600 font-mono-code">Saved</span>
+                </div>
+                <textarea id="notes-textarea" placeholder="Write shared notes..." class="flex-1 w-full resize-none border border-indigo-100 rounded-2xl p-4 text-sm text-slate-800 leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 bg-indigo-50/20"></textarea>
+              </div>
+            </section>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- CALL OVERLAY -->
+  <div id="call-overlay" class="hidden fixed inset-0 z-[60] bg-gradient-to-br from-indigo-950 via-violet-950 to-slate-950 text-white flex flex-col items-center justify-between p-6 sm:p-10">
+    <div class="w-full max-w-4xl flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 live-dot"></span>
+        <div>
+          <div id="call-type-label" class="text-xs uppercase tracking-wider text-indigo-300 font-bold">Voice Call</div>
+          <div id="call-peer-title" class="text-base font-bold"></div>
+        </div>
+      </div>
+      <div id="call-timer" class="font-mono-code text-sm bg-white/10 px-3.5 py-1 rounded-full">00:00</div>
+    </div>
+
+    <div class="flex-1 w-full max-w-4xl flex items-center justify-center my-6 relative">
+      <div id="voice-call-stage" class="flex flex-col items-center gap-5">
+        <div id="call-peer-avatar" class="w-24 h-24 rounded-full brand-gradient text-2xl font-bold flex items-center justify-center shadow-2xl ring-4 ring-white/20"></div>
+        <div class="text-center">
+          <div id="call-peer-name-lg" class="text-xl font-bold"></div>
+          <div id="call-status-text" class="text-xs text-emerald-300 mt-1">Connected</div>
+        </div>
+        <div class="flex items-end gap-1.5 h-8">
+          <span class="eq-bar w-1.5 h-8 bg-cyan-400 rounded-full"></span>
+          <span class="eq-bar w-1.5 h-6 bg-indigo-400 rounded-full"></span>
+          <span class="eq-bar w-1.5 h-8 bg-fuchsia-400 rounded-full"></span>
+          <span class="eq-bar w-1.5 h-5 bg-amber-400 rounded-full"></span>
+          <span class="eq-bar w-1.5 h-7 bg-emerald-400 rounded-full"></span>
+        </div>
+      </div>
+
+      <div id="video-call-stage" class="hidden w-full h-full max-h-[58vh] grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="relative rounded-3xl bg-white/10 border border-white/15 overflow-hidden flex flex-col items-center justify-center p-6">
+          <div id="video-peer-avatar" class="w-20 h-20 rounded-full brand-gradient text-xl font-bold flex items-center justify-center mb-3 shadow-lg"></div>
+          <div id="video-peer-name" class="text-sm font-bold"></div>
+        </div>
+        <div class="relative rounded-3xl bg-white/10 border border-white/15 overflow-hidden flex items-center justify-center">
+          <video id="local-video-preview" autoplay muted playsinline class="hidden w-full h-full object-cover"></video>
+          <div id="local-video-placeholder" class="text-center p-6">
+            <div id="video-me-avatar" class="w-16 h-16 rounded-full code-gradient text-lg font-bold flex items-center justify-center mx-auto mb-2"></div>
+            <div class="text-xs text-indigo-200">You</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-3">
+      <button id="call-mute-btn" type="button" title="Mute" class="w-12 h-12 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition">
+        <i data-lucide="mic" class="w-5 h-5"></i>
+      </button>
+      <button id="call-cam-btn" type="button" title="Camera" class="w-12 h-12 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition">
+        <i data-lucide="video" class="w-5 h-5"></i>
+      </button>
+      <button id="call-end-btn" type="button" title="End" class="px-6 h-12 rounded-full bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm flex items-center gap-2 transition shadow-lg">
+        <i data-lucide="phone-off" class="w-4 h-4"></i>
+        <span>End</span>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. i18n (EN / Telugu)
+    // =========================================================================
+    const I18N = {
+      en: {
+        get_code_tab: 'Get Code',
+        sign_in: 'Sign In',
+        display_name_label: 'Name',
+        user_id_label: 'User ID',
+        password_label: 'Password',
+        sign_to_get_code: 'Sign Up & Get Code',
+        paste_code_btn: 'Code',
+        paste_code_placeholder: 'Paste Code',
+        paste_code_label: 'Paste Code',
+        your_unique_code: 'Your Code',
+        copy: 'Copy',
+        open_btn: 'Open',
+        voice_call: 'Call',
+        video_call: 'Video',
+        chat: 'Chat',
+        open_sheet: 'Sheet',
+        notes: 'Notes',
+        send: 'Send'
+      },
+      te: {
+        get_code_tab: 'కోడ్ పొందండి',
+        sign_in: 'లాగిన్',
+        display_name_label: 'పేరు',
+        user_id_label: 'యూజర్ ఐడి',
+        password_label: 'పాస్‌వర్డ్',
+        sign_to_get_code: 'సైన్ అప్ చేసి కోడ్ పొందండి',
+        paste_code_btn: 'కోడ్',
+        paste_code_placeholder: 'కోడ్ పేస్ట్ చేయండి',
+        paste_code_label: 'కోడ్ పేస్ట్ చేయండి',
+        your_unique_code: 'మీ కోడ్',
+        copy: 'కాపీ',
+        open_btn: 'ఓపెన్',
+        voice_call: 'కాల్',
+        video_call: 'వీడియో',
+        chat: 'చాట్',
+        open_sheet: 'షీట్',
+        notes: 'నోట్స్',
+        send: 'పంపండి'
+      }
+    };
+    let currentLang = 'en';
+    function applyLanguage() {
+      const dict = I18N[currentLang];
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (dict[key]) el.textContent = dict[key];
+      });
+    }
+
+    // =========================================================================
+    // 2. Normal Local Storage (Zero SQL, Instant Cross-Tab Sync)
+    // =========================================================================
+    const STORE_KEY = 'blankwork_colorful_v1';
+    let bc = null;
+    try { bc = new BroadcastChannel('blankwork_colorful_sync'); } catch (e) {}
+
+    function hashPassword(pw) {
+      let h = 2166136261;
+      for (let i = 0; i < pw.length; i++) {
+        h ^= pw.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return 'bw_' + (h >>> 0).toString(16).padStart(8, '0');
+    }
+
+    function roomKeyFor(a, b) { return [a, b].sort().join('__'); }
+
+    function seedStore() {
+      const now = new Date().toISOString();
+      return {
+        users: [
+          { user_id: 'teja', password_hash: hashPassword('1234'), display_name: 'Teja', unique_code: 'BW-7421-TJ', created_at: now },
+          { user_id: 'rahul', password_hash: hashPassword('1234'), display_name: 'Rahul', unique_code: 'BW-3089-RH', created_at: now },
+          { user_id: 'priya', password_hash: hashPassword('1234'), display_name: 'Priya', unique_code: 'BW-5512-PR', created_at: now }
+        ],
+        contacts: [],
+        messages: [],
+        sheet_cells: [],
+        notes: []
+      };
+    }
+
+    let store = null;
+    let _persistTimer = null;
+
+    function saveStore(nextStore = store, broadcast = true) {
+      store = nextStore;
+      if (_persistTimer) clearTimeout(_persistTimer);
+      _persistTimer = setTimeout(() => {
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) {}
+        if (broadcast && bc) {
+          try { bc.postMessage({ type: 'updated', ts: Date.now() }); } catch (e) {}
+        }
+      }, 100);
+    }
+
+    function loadStore() {
+      try {
+        const raw = localStorage.getItem(STORE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.users)) return parsed;
+        }
+      } catch (e) {}
+      const fresh = seedStore();
+      saveStore(fresh, false);
+      return fresh;
+    }
+
+    store = loadStore();
+
+    function generateUniqueCode(nameOrId) {
+      const letters = (nameOrId.replace(/[^a-zA-Z]/g, '').toUpperCase() + 'XX').slice(0, 2);
+      let code;
+      do {
+        const num = Math.floor(1000 + Math.random() * 9000);
+        code = `BW-${num}-${letters}`;
+      } while (store.users.some(u => u.unique_code === code));
+      return code;
+    }
+
+    // =========================================================================
+    // 3. State & Helpers
+    // =========================================================================
+    let currentUser = null;
+    let activePeer = null;
+    let activeRole = 'Friend';
+    let contactFilter = 'All';
+    let paneMode = window.innerWidth >= 1024 ? 'split' : 'chat';
+    let sheetRows = 14;
+    const SHEET_COLS = ['A', 'B', 'C', 'D', 'E', 'F'];
+    let activeCellRef = 'A1';
+
+    let callTimerId = null;
+    let callSeconds = 0;
+    let callMuted = false;
+    let callCamOn = false;
+    let callType = 'voice';
+    let localStream = null;
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const div = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-rose-600 text-white'
+        : type === 'success'
+        ? 'bg-emerald-600 text-white'
+        : 'brand-gradient text-white';
+      div.className = `pointer-events-auto px-4 py-2.5 rounded-2xl shadow-lg text-xs font-semibold ${colors}`;
+      div.textContent = msg;
+      container.appendChild(div);
+      setTimeout(() => { div.style.opacity = '0'; div.style.transition = 'opacity 0.25s'; setTimeout(() => div.remove(), 250); }, 2200);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function avatarInitials(name) {
+      return (name || '?').trim().split(/\s+/).map(p => p[0]).join('').toUpperCase().slice(0, 2);
+    }
+
+    function avatarColor(uid) {
+      const palette = [
+        'bg-gradient-to-br from-indigo-500 to-violet-600',
+        'bg-gradient-to-br from-cyan-500 to-blue-600',
+        'bg-gradient-to-br from-emerald-500 to-teal-600',
+        'bg-gradient-to-br from-orange-500 to-pink-600',
+        'bg-gradient-to-br from-fuchsia-500 to-purple-600'
+      ];
+      let sum = 0;
+      for (let i = 0; i < uid.length; i++) sum += uid.charCodeAt(i);
+      return palette[sum % palette.length];
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(`Copied ${text}`, 'success')).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast(`Copied ${text}`, 'success'); } catch (e) {}
+      ta.remove();
+    }
+
+    // =========================================================================
+    // 4. Auth & Navigation
+    // =========================================================================
+    function enterApp(user) {
+      currentUser = user;
+      activePeer = null;
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('app-screen').classList.remove('hidden');
+
+      document.getElementById('me-name').textContent = user.display_name;
+      document.getElementById('me-userid').textContent = `@${user.user_id}`;
+      document.getElementById('top-my-code').textContent = user.unique_code;
+      document.getElementById('card-my-code').textContent = user.unique_code;
+
+      const av = document.getElementById('me-avatar');
+      av.textContent = avatarInitials(user.display_name);
+      av.className = `w-9 h-9 rounded-full ${avatarColor(user.user_id)} text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-sm`;
+
+      renderContacts();
+      showPasteScreen();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function showPasteScreen() {
+      activePeer = null;
+      document.getElementById('active-workspace').classList.add('hidden');
+      document.getElementById('paste-screen').classList.remove('hidden');
+      document.getElementById('paste-code-error').classList.add('hidden');
+      document.getElementById('main-code-input').value = '';
+      document.getElementById('main-code-input').focus();
+      renderContacts();
+    }
+
+    function connectByCode(rawCode, role) {
+      const code = rawCode.trim().toUpperCase();
+      const errEl = document.getElementById('paste-code-error');
+      const peer = store.users.find(u => u.unique_code.toUpperCase() === code);
+      if (!peer) {
+        errEl.textContent = `Code "${code}" not found.`;
+        errEl.classList.remove('hidden');
+        return false;
+      }
+      if (peer.user_id === currentUser.user_id) {
+        errEl.textContent = 'Use someone else’s code.';
+        errEl.classList.remove('hidden');
+        return false;
+      }
+      errEl.classList.add('hidden');
+
+      const exists = store.contacts.find(c => c.owner_id === currentUser.user_id && c.peer_user_id === peer.user_id);
+      if (!exists) {
+        const nextId = (store.contacts[store.contacts.length - 1]?.id || 0) + 1;
+        const now = new Date().toISOString();
+        store.contacts.push({ id: nextId, owner_id: currentUser.user_id, peer_user_id: peer.user_id, peer_code: peer.unique_code, role, added_at: now });
+        if (!store.contacts.some(c => c.owner_id === peer.user_id && c.peer_user_id === currentUser.user_id)) {
+          store.contacts.push({ id: nextId + 1, owner_id: peer.user_id, peer_user_id: currentUser.user_id, peer_code: currentUser.unique_code, role, added_at: now });
+        }
+        saveStore();
+      }
+      selectPeer(peer.user_id, exists ? exists.role : role);
+      return true;
+    }
+
+    // =========================================================================
+    // 5. Contacts & Chat
+    // =========================================================================
+    function getMyContacts() {
+      if (!currentUser) return [];
+      let list = store.contacts.filter(c => c.owner_id === currentUser.user_id);
+      if (contactFilter !== 'All') list = list.filter(c => c.role === contactFilter);
+      return list;
+    }
+
+    function renderContacts() {
+      const list = getMyContacts();
+      const wrap = document.getElementById('contacts-list');
+      if (list.length === 0) {
+        wrap.innerHTML = '';
+        return;
+      }
+      wrap.innerHTML = list.map(c => {
+        const peer = store.users.find(u => u.user_id === c.peer_user_id);
+        if (!peer) return '';
+        const isActive = activePeer && activePeer.user_id === peer.user_id;
+        const badgeCls = c.role === 'Guest'
+          ? 'bg-amber-100 text-amber-800'
+          : 'bg-indigo-100 text-indigo-700';
+        return `
+          <button type="button" data-peer-uid="${escapeHtml(peer.user_id)}" data-peer-role="${escapeHtml(c.role)}"
+            class="contact-item w-full text-left px-2.5 py-2 rounded-xl flex items-center gap-2.5 transition ${isActive ? 'bg-indigo-50 border border-indigo-200 shadow-sm' : 'hover:bg-slate-50 border border-transparent'}">
+            <div class="w-8 h-8 rounded-full ${avatarColor(peer.user_id)} text-white text-xs font-bold flex items-center justify-center shrink-0">
+              ${escapeHtml(avatarInitials(peer.display_name))}
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xs font-bold text-slate-900 truncate">${escapeHtml(peer.display_name)}</span>
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full ${badgeCls}">${escapeHtml(c.role)}</span>
+              </div>
+              <div class="text-[10px] font-mono-code text-slate-500 truncate">${escapeHtml(peer.unique_code)}</div>
+            </div>
+          </button>`;
+      }).join('');
+
+      wrap.querySelectorAll('.contact-item').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectPeer(btn.getAttribute('data-peer-uid'), btn.getAttribute('data-peer-role'));
+          document.getElementById('sidebar').classList.add('-translate-x-full');
+          document.getElementById('sidebar-backdrop').classList.add('hidden');
+        });
+      });
+    }
+
+    function selectPeer(peerUid, role) {
+      const peer = store.users.find(u => u.user_id === peerUid);
+      if (!peer) return;
+      activePeer = peer;
+      activeRole = role || 'Friend';
+
+      document.getElementById('paste-screen').classList.add('hidden');
+      document.getElementById('active-workspace').classList.remove('hidden');
+
+      document.getElementById('peer-name').textContent = peer.display_name;
+      document.getElementById('peer-code').textContent = peer.unique_code;
+      const av = document.getElementById('peer-avatar');
+      av.textContent = avatarInitials(peer.display_name);
+      av.className = `w-9 h-9 rounded-full ${avatarColor(peer.user_id)} text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-sm`;
+
+      const badge = document.getElementById('peer-role-badge');
+      badge.textContent = activeRole;
+      badge.className = activeRole === 'Guest'
+        ? 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800'
+        : 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700';
+
+      renderContacts();
+      renderMessages();
+      renderSheet();
+      renderNotes();
+      applyPaneMode();
+      document.getElementById('chat-input').focus();
+    }
+
+    function applyPaneMode() {
+      const chatPane = document.getElementById('chat-pane');
+      const sheetPane = document.getElementById('sheet-pane');
+      const gridWrap = document.getElementById('sheet-grid-wrapper');
+      const formulaBar = document.getElementById('formula-bar');
+      const toolbar = document.getElementById('sheet-toolbar');
+      const notesWrap = document.getElementById('notes-wrapper');
+
+      document.querySelectorAll('.pane-mode-btn').forEach(btn => {
+        const active = btn.getAttribute('data-pane') === paneMode;
+        btn.classList.toggle('bg-white', active);
+        btn.classList.toggle('text-indigo-700', active);
+        btn.classList.toggle('shadow-sm', active);
+        btn.classList.toggle('text-slate-600', !active);
+      });
+
+      if (paneMode === 'split') {
+        chatPane.classList.remove('hidden');
+        sheetPane.classList.remove('hidden');
+        gridWrap.classList.remove('hidden');
+        formulaBar.classList.remove('hidden');
+        toolbar.classList.remove('hidden');
+        notesWrap.classList.add('hidden');
+      } else if (paneMode === 'chat') {
+        chatPane.classList.remove('hidden');
+        sheetPane.classList.add('hidden');
+      } else if (paneMode === 'sheet') {
+        chatPane.classList.add('hidden');
+        sheetPane.classList.remove('hidden');
+        gridWrap.classList.remove('hidden');
+        formulaBar.classList.remove('hidden');
+        toolbar.classList.remove('hidden');
+        notesWrap.classList.add('hidden');
+      } else if (paneMode === 'notes') {
+        chatPane.classList.add('hidden');
+        sheetPane.classList.remove('hidden');
+        gridWrap.classList.add('hidden');
+        formulaBar.classList.add('hidden');
+        toolbar.classList.add('hidden');
+        notesWrap.classList.remove('hidden');
+      }
+    }
+
+    function renderMessages() {
+      if (!currentUser || !activePeer) return;
+      const rk = roomKeyFor(currentUser.user_id, activePeer.user_id);
+      const msgs = store.messages.filter(m => m.room_key === rk);
+      const list = document.getElementById('messages-list');
+      list.innerHTML = msgs.map(m => {
+        if (m.msg_type === 'system') {
+          return `<div class="text-center"><span class="inline-flex items-center text-[11px] font-medium text-indigo-700 bg-indigo-50 border border-indigo-100 px-3 py-1 rounded-full">${escapeHtml(m.content)}</span></div>`;
+        }
+        const mine = m.sender_id === currentUser.user_id;
+        const time = new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        return `<div class="flex ${mine ? 'justify-end' : 'justify-start'}">
+          <div class="max-w-[80%] px-4 py-2.5 rounded-2xl text-sm leading-relaxed ${mine ? 'brand-gradient text-white rounded-br-sm shadow-sm' : 'bg-white border border-indigo-100 text-slate-900 rounded-bl-sm shadow-sm'}">
+            <div>${escapeHtml(m.content)}</div>
+            <div class="text-[10px] mt-1 ${mine ? 'text-white/75 text-right' : 'text-slate-400'}">${time}</div>
+          </div>
+        </div>`;
+      }).join('');
+      list.scrollTop = list.scrollHeight;
+    }
+
+    function sendMessage(content, msgType = 'text') {
+      if (!currentUser || !activePeer || !content.trim()) return;
+      const rk = roomKeyFor(currentUser.user_id, activePeer.user_id);
+      const id = (store.messages[store.messages.length - 1]?.id || 0) + 1;
+      const msg = { id, room_key: rk, sender_id: currentUser.user_id, content: content.trim(), msg_type: msgType, created_at: new Date().toISOString() };
+      store.messages.push(msg);
+      saveStore();
+      const list = document.getElementById('messages-list');
+      const time = new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const html = msg.msg_type === 'system'
+        ? `<div class="text-center"><span class="inline-flex items-center text-[11px] font-medium text-indigo-700 bg-indigo-50 border border-indigo-100 px-3 py-1 rounded-full">${escapeHtml(msg.content)}</span></div>`
+        : `<div class="flex justify-end"><div class="max-w-[80%] px-4 py-2.5 rounded-2xl text-sm leading-relaxed brand-gradient text-white rounded-br-sm shadow-sm"><div>${escapeHtml(msg.content)}</div><div class="text-[10px] mt-1 text-white/75 text-right">${time}</div></div></div>`;
+      list.insertAdjacentHTML('beforeend', html);
+      list.scrollTop = list.scrollHeight;
+    }
+
+    // =========================================================================
+    // 6. Open Sheet (Fast O(1) Cell Cache + Formulas)
+    // =========================================================================
+    let _cellCacheRk = null;
+    let _cellCacheMap = new Map();
+    function invalidateCellCache() { _cellCacheRk = null; }
+    function ensureCellCache(rk) {
+      if (_cellCacheRk === rk) return _cellCacheMap;
+      _cellCacheRk = rk;
+      _cellCacheMap = new Map();
+      for (let i = 0; i < store.sheet_cells.length; i++) {
+        const c = store.sheet_cells[i];
+        if (c.room_key === rk) _cellCacheMap.set(c.cell_ref, c.cell_value);
+      }
+      return _cellCacheMap;
+    }
+    function getCellRaw(rk, ref) { return ensureCellCache(rk).get(ref) || ''; }
+
+    function setCellRaw(rk, ref, val) {
+      const idx = store.sheet_cells.findIndex(c => c.room_key === rk && c.cell_ref === ref);
+      const now = new Date().toISOString();
+      if (val === '') {
+        if (idx >= 0) store.sheet_cells.splice(idx, 1);
+      } else if (idx >= 0) {
+        store.sheet_cells[idx].cell_value = val;
+        store.sheet_cells[idx].updated_at = now;
+      } else {
+        store.sheet_cells.push({ room_key: rk, cell_ref: ref, cell_value: val, updated_by: currentUser.user_id, updated_at: now });
+      }
+      ensureCellCache(rk);
+      if (val === '') _cellCacheMap.delete(ref); else _cellCacheMap.set(ref, val);
+      saveStore();
+      document.getElementById('sheet-saved-badge').textContent = `Saved ${ref}`;
+    }
+
+    function evalFormula(rk, raw) {
+      if (typeof raw !== 'string' || !raw.startsWith('=')) return raw;
+      const expr = raw.slice(1).trim().toUpperCase();
+      const rangeMatch = expr.match(/^(SUM|AVG|AVERAGE|COUNT)\(([A-F])(\d+):([A-F])(\d+)\)$/);
+      if (rangeMatch) {
+        const fn = rangeMatch[1];
+        const c1 = SHEET_COLS.indexOf(rangeMatch[2]), r1 = parseInt(rangeMatch[3], 10);
+        const c2 = SHEET_COLS.indexOf(rangeMatch[4]), r2 = parseInt(rangeMatch[5], 10);
+        const nums = [];
+        for (let r = Math.min(r1, r2); r <= Math.max(r1, r2); r++) {
+          for (let c = Math.min(c1, c2); c <= Math.max(c1, c2); c++) {
+            const v = parseFloat(getCellRaw(rk, `${SHEET_COLS[c]}${r}`));
+            if (!isNaN(v)) nums.push(v);
+          }
+        }
+        if (fn === 'SUM') return nums.reduce((a, b) => a + b, 0);
+        if (fn === 'COUNT') return nums.length;
+        return nums.length ? +(nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(2) : 0;
+      }
+      return raw;
+    }
+
+    function refreshFormulaCells(rk) {
+      const tbody = document.getElementById('sheet-tbody');
+      if (!tbody) return;
+      ensureCellCache(rk).forEach((raw, ref) => {
+        if (typeof raw === 'string' && raw.startsWith('=')) {
+          const inp = tbody.querySelector(`input[data-ref="${ref}"]`);
+          if (inp && document.activeElement !== inp) inp.value = evalFormula(rk, raw);
+        }
+      });
+    }
+
+    let _sheetEventsBound = false;
+    function renderSheet() {
+      if (!currentUser || !activePeer) return;
+      const rk = roomKeyFor(currentUser.user_id, activePeer.user_id);
+      const thead = document.getElementById('sheet-thead');
+      const tbody = document.getElementById('sheet-tbody');
+
+      thead.innerHTML = `<tr>
+        <th class="w-10 py-1.5 text-[11px] font-mono-code font-bold text-indigo-400 bg-indigo-50/50">#</th>
+        ${SHEET_COLS.map(c => `<th class="py-1.5 text-[11px] font-mono-code font-bold text-indigo-700 bg-indigo-50/50">${c}</th>`).join('')}
+      </tr>`;
+
+      let rowsHtml = '';
+      for (let r = 1; r <= sheetRows; r++) {
+        rowsHtml += `<tr><td class="text-center text-[11px] font-mono-code text-slate-400 bg-indigo-50/30 select-none">${r}</td>`;
+        for (const col of SHEET_COLS) {
+          const ref = `${col}${r}`;
+          const raw = getCellRaw(rk, ref);
+          const display = evalFormula(rk, raw);
+          const isFormula = typeof raw === 'string' && raw.startsWith('=');
+          rowsHtml += `<td class="p-0 h-8 bg-white"><input type="text" data-ref="${ref}" value="${escapeHtml(display)}" class="sheet-input ${isFormula ? 'font-bold text-indigo-700' : ''}" /></td>`;
+        }
+        rowsHtml += `</tr>`;
+      }
+      tbody.innerHTML = rowsHtml;
+
+      if (!_sheetEventsBound) {
+        _sheetEventsBound = true;
+        tbody.addEventListener('focusin', e => {
+          const inp = e.target;
+          if (!inp.classList || !inp.classList.contains('sheet-input') || !currentUser || !activePeer) return;
+          const rkNow = roomKeyFor(currentUser.user_id, activePeer.user_id);
+          const ref = inp.getAttribute('data-ref');
+          activeCellRef = ref;
+          const raw = getCellRaw(rkNow, ref);
+          inp.value = raw;
+          document.getElementById('active-cell-label').textContent = ref;
+          document.getElementById('formula-input').value = raw;
+        });
+        tbody.addEventListener('focusout', e => {
+          const inp = e.target;
+          if (!inp.classList || !inp.classList.contains('sheet-input') || !currentUser || !activePeer) return;
+          const rkNow = roomKeyFor(currentUser.user_id, activePeer.user_id);
+          const ref = inp.getAttribute('data-ref');
+          const nextVal = inp.value;
+          if (nextVal !== getCellRaw(rkNow, ref)) {
+            setCellRaw(rkNow, ref, nextVal);
+            refreshFormulaCells(rkNow);
+          }
+          inp.value = evalFormula(rkNow, nextVal);
+          const isF = typeof nextVal === 'string' && nextVal.startsWith('=');
+          inp.classList.toggle('font-bold', isF);
+          inp.classList.toggle('text-indigo-700', isF);
+        });
+        tbody.addEventListener('keydown', e => {
+          const inp = e.target;
+          if (!inp.classList || !inp.classList.contains('sheet-input')) return;
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            inp.blur();
+            const ref = inp.getAttribute('data-ref');
+            const nextInp = tbody.querySelector(`input[data-ref="${ref[0]}${parseInt(ref.slice(1), 10) + 1}"]`);
+            if (nextInp) nextInp.focus();
+          }
+        });
+      }
+
+      document.getElementById('active-cell-label').textContent = activeCellRef;
+      document.getElementById('formula-input').value = getCellRaw(rk, activeCellRef);
+    }
+
+    function exportSheetCSV() {
+      if (!currentUser || !activePeer) return;
+      const rk = roomKeyFor(currentUser.user_id, activePeer.user_id);
+      const lines = [];
+      for (let r = 1; r <= sheetRows; r++) {
+        lines.push(SHEET_COLS.map(col => `"${String(evalFormula(rk, getCellRaw(rk, `${col}${r}`))).replace(/"/g, '""')}"`).join(','));
+      }
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `blankwork_sheet_${activePeer.user_id}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('CSV exported', 'success');
+    }
+
+    function renderNotes() {
+      if (!currentUser || !activePeer) return;
+      const rk = roomKeyFor(currentUser.user_id, activePeer.user_id);
+      const rec = store.notes.find(n => n.room_key === rk);
+      document.getElementById('notes-textarea').value = rec ? rec.content : '';
+    }
+
+    // =========================================================================
+    // 7. Voice & Video Calls
+    // =========================================================================
+    function formatCallTime(sec) {
+      return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+    }
+    function stopLocalCamera() {
+      if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+      const vid = document.getElementById('local-video-preview');
+      vid.srcObject = null;
+      vid.classList.add('hidden');
+      document.getElementById('local-video-placeholder').classList.remove('hidden');
+    }
+    function tryOpenLocalCamera() {
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        navigator.mediaDevices.getUserMedia({ video: true, audio: false }).then(stream => {
+          localStream = stream;
+          const vid = document.getElementById('local-video-preview');
+          vid.srcObject = stream;
+          vid.classList.remove('hidden');
+          document.getElementById('local-video-placeholder').classList.add('hidden');
+        }).catch(() => {});
+      }
+    }
+    function startCall(type) {
+      if (!activePeer || !currentUser) return;
+      callType = type;
+      callSeconds = 0;
+      callMuted = false;
+      callCamOn = type === 'video';
+
+      document.getElementById('call-overlay').classList.remove('hidden');
+      document.getElementById('call-type-label').textContent = type === 'video' ? 'Video Call' : 'Voice Call';
+      document.getElementById('call-peer-title').textContent = `${activePeer.display_name} (${activePeer.unique_code})`;
+      document.getElementById('call-peer-name-lg').textContent = activePeer.display_name;
+      document.getElementById('call-peer-avatar').textContent = avatarInitials(activePeer.display_name);
+      document.getElementById('video-peer-avatar').textContent = avatarInitials(activePeer.display_name);
+      document.getElementById('video-peer-name').textContent = activePeer.display_name;
+      document.getElementById('video-me-avatar').textContent = avatarInitials(currentUser.display_name);
+      document.getElementById('call-timer').textContent = '00:00';
+
+      if (type === 'video') {
+        document.getElementById('voice-call-stage').classList.add('hidden');
+        document.getElementById('video-call-stage').classList.remove('hidden');
+        tryOpenLocalCamera();
+      } else {
+        document.getElementById('voice-call-stage').classList.remove('hidden');
+        document.getElementById('video-call-stage').classList.add('hidden');
+      }
+
+      if (callTimerId) clearInterval(callTimerId);
+      callTimerId = setInterval(() => {
+        callSeconds++;
+        document.getElementById('call-timer').textContent = formatCallTime(callSeconds);
+      }, 1000);
+    }
+    function endCall() {
+      if (callTimerId) { clearInterval(callTimerId); callTimerId = null; }
+      stopLocalCamera();
+      document.getElementById('call-overlay').classList.add('hidden');
+      sendMessage(`${callType === 'video' ? 'Video' : 'Voice'} call • ${formatCallTime(callSeconds)}`, 'system');
+    }
+
+    // =========================================================================
+    // 8. Event Listeners
+    // =========================================================================
+    document.getElementById('tab-signup').addEventListener('click', () => {
+      document.getElementById('tab-signup').className = 'flex-1 py-2 text-xs sm:text-sm font-semibold rounded-lg brand-gradient text-white shadow-sm transition';
+      document.getElementById('tab-login').className = 'flex-1 py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 hover:text-indigo-700 transition';
+      document.getElementById('signup-form').classList.remove('hidden');
+      document.getElementById('login-form').classList.add('hidden');
+    });
+    document.getElementById('tab-login').addEventListener('click', () => {
+      document.getElementById('tab-login').className = 'flex-1 py-2 text-xs sm:text-sm font-semibold rounded-lg brand-gradient text-white shadow-sm transition';
+      document.getElementById('tab-signup').className = 'flex-1 py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 hover:text-indigo-700 transition';
+      document.getElementById('login-form').classList.remove('hidden');
+      document.getElementById('signup-form').classList.add('hidden');
+    });
+
+    document.getElementById('signup-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const name = document.getElementById('signup-name').value.trim();
+      const uid = document.getElementById('signup-userid').value.trim().toLowerCase().replace(/\s+/g, '_');
+      const pw = document.getElementById('signup-password').value;
+      const errEl = document.getElementById('signup-error');
+      if (store.users.some(u => u.user_id.toLowerCase() === uid)) {
+        errEl.textContent = `User ID "${uid}" already exists.`;
+        errEl.classList.remove('hidden');
+        return;
+      }
+      errEl.classList.add('hidden');
+      const code = generateUniqueCode(name || uid);
+      const newUser = { user_id: uid, password_hash: hashPassword(pw), display_name: name, unique_code: code, created_at: new Date().toISOString() };
+      store.users.push(newUser);
+      saveStore();
+      showToast(`Your Code: ${code}`, 'success');
+      enterApp(newUser);
+    });
+
+    document.getElementById('login-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const uid = document.getElementById('login-userid').value.trim().toLowerCase();
+      const pw = document.getElementById('login-password').value;
+      const errEl = document.getElementById('login-error');
+      const user = store.users.find(u => u.user_id.toLowerCase() === uid && u.password_hash === hashPassword(pw));
+      if (!user) {
+        errEl.textContent = 'Invalid User ID or Password.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      errEl.classList.add('hidden');
+      enterApp(user);
+    });
+
+    // Instant open on paste!
+    const mainCodeInput = document.getElementById('main-code-input');
+    mainCodeInput.addEventListener('paste', e => {
+      setTimeout(() => {
+        const val = mainCodeInput.value.trim().toUpperCase();
+        if (/^BW-\d{4}-[A-Z]{2}$/.test(val)) {
+          const role = document.querySelector('input[name="main-role"]:checked').value;
+          connectByCode(val, role);
+        }
+      }, 20);
+    });
+
+    document.getElementById('paste-clipboard-btn').addEventListener('click', () => {
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        navigator.clipboard.readText().then(txt => {
+          mainCodeInput.value = txt.trim().toUpperCase();
+          const role = document.querySelector('input[name="main-role"]:checked').value;
+          if (/^BW-\d{4}-[A-Z]{2}$/.test(mainCodeInput.value)) connectByCode(mainCodeInput.value, role);
+        }).catch(() => mainCodeInput.focus());
+      } else {
+        mainCodeInput.focus();
+      }
+    });
+
+    document.getElementById('paste-code-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const role = document.querySelector('input[name="main-role"]:checked').value;
+      connectByCode(mainCodeInput.value, role);
+    });
+
+    const toggleLang = () => { currentLang = currentLang === 'en' ? 'te' : 'en'; applyLanguage(); };
+    document.getElementById('auth-lang-btn').addEventListener('click', toggleLang);
+    document.getElementById('app-lang-btn').addEventListener('click', toggleLang);
+
+    document.getElementById('copy-top-code-btn').addEventListener('click', () => { if (currentUser) copyText(currentUser.unique_code); });
+    document.getElementById('copy-card-code-btn').addEventListener('click', () => { if (currentUser) copyText(currentUser.unique_code); });
+    document.getElementById('new-code-btn').addEventListener('click', showPasteScreen);
+    document.getElementById('sidebar-paste-btn').addEventListener('click', () => {
+      showPasteScreen();
+      document.getElementById('sidebar').classList.add('-translate-x-full');
+      document.getElementById('sidebar-backdrop').classList.add('hidden');
+    });
+
+    document.getElementById('logout-btn').addEventListener('click', () => {
+      currentUser = null;
+      activePeer = null;
+      document.getElementById('app-screen').classList.add('hidden');
+      document.getElementById('auth-screen').classList.remove('hidden');
+    });
+
+    document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+      document.getElementById('sidebar').classList.toggle('-translate-x-full');
+      document.getElementById('sidebar-backdrop').classList.toggle('hidden');
+    });
+    document.getElementById('sidebar-backdrop').addEventListener('click', () => {
+      document.getElementById('sidebar').classList.add('-translate-x-full');
+      document.getElementById('sidebar-backdrop').classList.add('hidden');
+    });
+
+    document.querySelectorAll('.contact-filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        contactFilter = btn.getAttribute('data-filter');
+        document.querySelectorAll('.contact-filter-btn').forEach(b => {
+          b.className = b === btn
+            ? 'contact-filter-btn flex-1 py-1 text-[11px] font-semibold rounded-md bg-white text-indigo-700 shadow-sm'
+            : 'contact-filter-btn flex-1 py-1 text-[11px] font-semibold rounded-md text-slate-600 hover:text-indigo-700';
+        });
+        renderContacts();
+      });
+    });
+
+    document.querySelectorAll('.pane-mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => { paneMode = btn.getAttribute('data-pane'); applyPaneMode(); });
+    });
+
+    document.getElementById('chat-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const inp = document.getElementById('chat-input');
+      if (!inp.value.trim()) return;
+      sendMessage(inp.value, 'text');
+      inp.value = '';
+    });
+
+    document.getElementById('formula-input').addEventListener('keydown', e => {
+      if (e.key === 'Enter' && currentUser && activePeer) {
+        const rk = roomKeyFor(currentUser.user_id, activePeer.user_id);
+        setCellRaw(rk, activeCellRef, e.target.value);
+        renderSheet();
+      }
+    });
+
+    document.getElementById('add-row-btn').addEventListener('click', () => { sheetRows += 3; renderSheet(); });
+    document.getElementById('export-csv-btn').addEventListener('click', exportSheetCSV);
+    document.getElementById('clear-sheet-btn').addEventListener('click', () => {
+      if (!currentUser || !activePeer) return;
+      const rk = roomKeyFor(currentUser.user_id, activePeer.user_id);
+      store.sheet_cells = store.sheet_cells.filter(c => c.room_key !== rk);
+      invalidateCellCache();
+      saveStore();
+      renderSheet();
+    });
+
+    let noteTimer = null;
+    document.getElementById('notes-textarea').addEventListener('input', e => {
+      if (!currentUser || !activePeer) return;
+      document.getElementById('notes-status').textContent = 'Saving...';
+      clearTimeout(noteTimer);
+      noteTimer = setTimeout(() => {
+        const rk = roomKeyFor(currentUser.user_id, activePeer.user_id);
+        const idx = store.notes.findIndex(n => n.room_key === rk);
+        if (idx >= 0) store.notes[idx].content = e.target.value;
+        else store.notes.push({ room_key: rk, content: e.target.value });
+        saveStore();
+        document.getElementById('notes-status').textContent = 'Saved';
+      }, 250);
+    });
+
+    document.getElementById('start-voice-call-btn').addEventListener('click', () => startCall('voice'));
+    document.getElementById('start-video-call-btn').addEventListener('click', () => startCall('video'));
+    document.getElementById('call-end-btn').addEventListener('click', endCall);
+    document.getElementById('call-mute-btn').addEventListener('click', e => {
+      callMuted = !callMuted;
+      e.currentTarget.classList.toggle('bg-rose-600', callMuted);
+    });
+    document.getElementById('call-cam-btn').addEventListener('click', e => {
+      callCamOn = !callCamOn;
+      if (callCamOn) tryOpenLocalCamera(); else stopLocalCamera();
+      e.currentTarget.classList.toggle('bg-rose-600', !callCamOn);
+    });
+
+    if (bc) {
+      bc.onmessage = ev => {
+        if (ev.data && ev.data.type === 'updated') {
+          store = loadStore();
+          invalidateCellCache();
+          if (currentUser) {
+            renderContacts();
+            if (activePeer) {
+              renderMessages();
+              if (!document.activeElement || !document.activeElement.classList.contains('sheet-input')) renderSheet();
+              if (document.activeElement !== document.getElementById('notes-textarea')) renderNotes();
+            }
+          }
+        }
+      };
+    }
+
+    window.addEventListener('resize', () => {
+      if (window.innerWidth < 1024 && paneMode === 'split') { paneMode = 'chat'; applyPaneMode(); }
+    });
+    applyLanguage();
+    if (window.lucide) lucide.createIcons();
+    else window.addEventListener('DOMContentLoaded', () => { if (window.lucide) lucide.createIcons(); }, { once: true });
+
+    // =========================================================================
+    // 9. Live Full-Stack Mode (Express REST + Socket.IO when served by server.js)
+    // =========================================================================
+    if (typeof io !== 'undefined' && location.protocol.startsWith('http')) {
+      const socket = io();
+      let liveRoomKey = null;
+
+      async function apiPost(url, body) {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Request failed');
+        return data;
+      }
+
+      async function refreshLiveContacts() {
+        if (!currentUser) return;
+        const res = await fetch(`/api/contacts/${encodeURIComponent(currentUser.user_id)}`);
+        const data = await res.json();
+        store.contacts = (data.contacts || []).map((p, idx) => {
+          if (!store.users.some(u => u.user_id === p.user_id)) store.users.push(p);
+          return { id: idx + 1, owner_id: currentUser.user_id, peer_user_id: p.user_id, peer_code: p.unique_code, role: p.role };
+        });
+        renderContacts();
+      }
+
+      // Override signup/login/connect with live backend
+      const sForm = document.getElementById('signup-form');
+      const sClone = sForm.cloneNode(true);
+      sForm.parentNode.replaceChild(sClone, sForm);
+      sClone.addEventListener('submit', async e => {
+        e.preventDefault();
+        const errEl = document.getElementById('signup-error');
+        try {
+          const data = await apiPost('/api/signup', {
+            name: document.getElementById('signup-name').value.trim(),
+            user_id: document.getElementById('signup-userid').value.trim(),
+            password: document.getElementById('signup-password').value
+          });
+          errEl.classList.add('hidden');
+          if (!store.users.some(u => u.user_id === data.user.user_id)) store.users.push(data.user);
+          showToast(`Your Code: ${data.user.unique_code}`, 'success');
+          enterApp(data.user);
+          await refreshLiveContacts();
+        } catch (err) {
+          errEl.textContent = err.message;
+          errEl.classList.remove('hidden');
+        }
+      });
+
+      const lForm = document.getElementById('login-form');
+      const lClone = lForm.cloneNode(true);
+      lForm.parentNode.replaceChild(lClone, lForm);
+      lClone.addEventListener('submit', async e => {
+        e.preventDefault();
+        const errEl = document.getElementById('login-error');
+        try {
+          const data = await apiPost('/api/login', {
+            user_id: document.getElementById('login-userid').value.trim(),
+            password: document.getElementById('login-password').value
+          });
+          errEl.classList.add('hidden');
+          if (!store.users.some(u => u.user_id === data.user.user_id)) store.users.push(data.user);
+          enterApp(data.user);
+          await refreshLiveContacts();
+        } catch (err) {
+          errEl.textContent = err.message;
+          errEl.classList.remove('hidden');
+        }
+      });
+
+      const _origConnectByCode = connectByCode;
+      connectByCode = async function(rawCode, role) {
+        const errEl = document.getElementById('paste-code-error');
+        try {
+          const data = await apiPost('/api/connect', {
+            user_id: currentUser.user_id,
+            code: rawCode.trim().toUpperCase(),
+            role
+          });
+          errEl.classList.add('hidden');
+          if (!store.users.some(u => u.user_id === data.peer.user_id)) store.users.push(data.peer);
+          store.messages = store.messages.filter(m => m.room_key !== data.room_key).concat(data.messages || []);
+          store.sheet_cells = store.sheet_cells.filter(c => c.room_key !== data.room_key).concat(data.sheet_cells || []);
+          store.notes = store.notes.filter(n => n.room_key !== data.room_key);
+          if (data.notes) store.notes.push({ room_key: data.room_key, content: data.notes });
+          invalidateCellCache();
+          await refreshLiveContacts();
+          liveRoomKey = data.room_key;
+          socket.emit('join_room', { room_key: liveRoomKey });
+          selectPeer(data.peer.user_id, data.role);
+          return true;
+        } catch (err) {
+          errEl.textContent = err.message;
+          errEl.classList.remove('hidden');
+          return false;
+        }
+      };
+
+      const _origSelectPeer = selectPeer;
+      selectPeer = async function(peerUid, role) {
+        _origSelectPeer(peerUid, role);
+        if (!currentUser || !activePeer) return;
+        liveRoomKey = roomKeyFor(currentUser.user_id, activePeer.user_id);
+        socket.emit('join_room', { room_key: liveRoomKey });
+        try {
+          const res = await fetch(`/api/room/${encodeURIComponent(liveRoomKey)}`);
+          const data = await res.json();
+          store.messages = store.messages.filter(m => m.room_key !== liveRoomKey).concat(data.messages || []);
+          store.sheet_cells = store.sheet_cells.filter(c => c.room_key !== liveRoomKey).concat(data.sheet_cells || []);
+          store.notes = store.notes.filter(n => n.room_key !== liveRoomKey);
+          if (data.notes) store.notes.push({ room_key: liveRoomKey, content: data.notes });
+          invalidateCellCache();
+          renderMessages();
+          renderSheet();
+          renderNotes();
+        } catch (e) {}
+      };
+
+      const _origSendMessage = sendMessage;
+      sendMessage = function(content, msgType = 'text') {
+        if (!currentUser || !activePeer || !content.trim()) return;
+        const rk = roomKeyFor(currentUser.user_id, activePeer.user_id);
+        socket.emit('send_message', { room_key: rk, sender_id: currentUser.user_id, content: content.trim(), msg_type: msgType });
+      };
+
+      const _origSetCellRaw = setCellRaw;
+      setCellRaw = function(rk, ref, val) {
+        _origSetCellRaw(rk, ref, val);
+        socket.emit('sheet_update', { room_key: rk, cell_ref: ref, cell_value: val, updated_by: currentUser.user_id });
+      };
+
+      document.getElementById('notes-textarea').addEventListener('input', e => {
+        if (!currentUser || !activePeer) return;
+        const rk = roomKeyFor(currentUser.user_id, activePeer.user_id);
+        socket.emit('notes_update', { room_key: rk, content: e.target.value });
+      });
+
+      socket.on('new_message', msg => {
+        store.messages.push(msg);
+        if (currentUser && activePeer && roomKeyFor(currentUser.user_id, activePeer.user_id) === msg.room_key) {
+          renderMessages();
+        }
+      });
+      socket.on('sheet_updated', ({ cell_ref, cell_value }) => {
+        if (!currentUser || !activePeer) return;
+        const rk = roomKeyFor(currentUser.user_id, activePeer.user_id);
+        _origSetCellRaw(rk, cell_ref, cell_value);
+        if (!document.activeElement || !document.activeElement.classList.contains('sheet-input')) renderSheet();
+      });
+      socket.on('sheet_cleared', () => {
+        if (!currentUser || !activePeer) return;
+        const rk = roomKeyFor(currentUser.user_id, activePeer.user_id);
+        store.sheet_cells = store.sheet_cells.filter(c => c.room_key !== rk);
+        invalidateCellCache();
+        renderSheet();
+      });
+      socket.on('notes_updated', ({ content }) => {
+        if (document.activeElement !== document.getElementById('notes-textarea')) {
+          document.getElementById('notes-textarea').value = content || '';
+        }
+      });
+    }
+
+  </script>
+</body>
+</html>
