@@ -395,9 +395,13 @@
       </div>
 
       <audio id="remote-audio" autoplay playsinline></audio>
+      <button id="unlock-audio-btn" type="button" class="hidden absolute top-2 left-1/2 -translate-x-1/2 z-20 px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold shadow-lg flex items-center gap-1.5 transition">
+        <i data-lucide="volume-2" class="w-4 h-4"></i>
+        <span>Tap to Enable Call Sound</span>
+      </button>
       <div id="video-call-stage" class="hidden w-full h-full max-h-[60vh] grid grid-cols-1 md:grid-cols-2 gap-4">
         <div class="relative rounded-3xl bg-white/10 border border-white/15 overflow-hidden flex flex-col items-center justify-center">
-          <video id="remote-video" autoplay playsinline class="hidden w-full h-full object-cover"></video>
+          <video id="remote-video" autoplay muted playsinline class="hidden w-full h-full object-cover"></video>
           <div id="remote-video-placeholder" class="flex flex-col items-center justify-center p-6">
             <div id="video-peer-avatar" class="w-20 h-20 rounded-full brand-gradient text-xl font-bold flex items-center justify-center mb-3 shadow-lg"></div>
             <div id="video-peer-name" class="text-sm font-bold"></div>
@@ -414,8 +418,11 @@
     </div>
 
     <div class="flex items-center gap-3">
-      <button id="call-mute-btn" type="button" title="Mute" class="w-12 h-12 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition">
+      <button id="call-mute-btn" type="button" title="Mute Mic" class="w-12 h-12 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition">
         <i data-lucide="mic" class="w-5 h-5"></i>
+      </button>
+      <button id="call-speaker-btn" type="button" title="Speaker On/Off" class="w-12 h-12 rounded-full bg-emerald-500/80 hover:bg-emerald-500 flex items-center justify-center transition">
+        <i data-lucide="volume-2" class="w-5 h-5"></i>
       </button>
       <button id="call-cam-btn" type="button" title="Camera" class="w-12 h-12 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition">
         <i data-lucide="video" class="w-5 h-5"></i>
@@ -1469,25 +1476,66 @@
       });
 
       // =======================================================================
-      // 10. Real WebRTC Phone Voice & Video Calling (Peer-to-Peer Audio/Video)
+      // 10. Real WebRTC Phone Voice & Video Calling (Audio-Hardened)
       // =======================================================================
       const RTC_CONFIG = {
         iceServers: [
           { urls: 'stun:stun.l.google.com:19302' },
           { urls: 'stun:stun1.l.google.com:19302' },
-          { urls: 'stun:stun2.l.google.com:19302' }
+          { urls: 'stun:stun2.l.google.com:19302' },
+          { urls: 'stun:stun3.l.google.com:19302' },
+          { urls: 'stun:stun4.l.google.com:19302' }
         ]
       };
 
       let peerConn = null;
       let rtcLocalStream = null;
-      let rtcRemoteStream = null;
+      let rtcRemoteAudioStream = null;
+      let rtcRemoteVideoStream = null;
+      let pendingIceCandidates = [];
       let callPeerUser = null;
       let callRoomKey = null;
       let pendingIncoming = null;
       let facingMode = 'user';
+      let speakerOn = true;
       let ringInterval = null;
       let ringCtx = null;
+
+      function unlockRemoteAudio() {
+        const ra = document.getElementById('remote-audio');
+        const unlockBtn = document.getElementById('unlock-audio-btn');
+        if (!ra) return;
+        ra.muted = !speakerOn;
+        ra.volume = 1.0;
+        const p = ra.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            if (unlockBtn) unlockBtn.classList.add('hidden');
+          }).catch(() => {
+            if (unlockBtn && ra.srcObject) unlockBtn.classList.remove('hidden');
+          });
+        }
+      }
+
+      document.getElementById('unlock-audio-btn').addEventListener('click', () => {
+        speakerOn = true;
+        document.getElementById('call-speaker-btn').className = 'w-12 h-12 rounded-full bg-emerald-500/80 hover:bg-emerald-500 flex items-center justify-center transition';
+        unlockRemoteAudio();
+        showToast('Call sound enabled', 'success');
+      });
+
+      document.getElementById('call-speaker-btn').addEventListener('click', () => {
+        speakerOn = !speakerOn;
+        const ra = document.getElementById('remote-audio');
+        if (ra) {
+          ra.muted = !speakerOn;
+          if (speakerOn) unlockRemoteAudio();
+        }
+        document.getElementById('call-speaker-btn').className = speakerOn
+          ? 'w-12 h-12 rounded-full bg-emerald-500/80 hover:bg-emerald-500 flex items-center justify-center transition'
+          : 'w-12 h-12 rounded-full bg-rose-600 hover:bg-rose-500 flex items-center justify-center transition';
+        showToast(speakerOn ? 'Speaker on' : 'Speaker muted');
+      });
 
       function startRingtone() {
         stopRingtone();
@@ -1532,6 +1580,7 @@
 
       function cleanupWebRTC(hideOverlay = true) {
         stopRingtone();
+        pendingIceCandidates = [];
         if (callTimerId) { clearInterval(callTimerId); callTimerId = null; }
         if (peerConn) {
           try { peerConn.ontrack = null; peerConn.onicecandidate = null; peerConn.close(); } catch (e) {}
@@ -1541,16 +1590,19 @@
           rtcLocalStream.getTracks().forEach(t => t.stop());
           rtcLocalStream = null;
         }
+        rtcRemoteAudioStream = null;
+        rtcRemoteVideoStream = null;
         const lv = document.getElementById('local-video-preview');
         const rv = document.getElementById('remote-video');
         const ra = document.getElementById('remote-audio');
         if (lv) { lv.srcObject = null; lv.classList.add('hidden'); }
         if (rv) { rv.srcObject = null; rv.classList.add('hidden'); }
-        if (ra) { ra.srcObject = null; }
+        if (ra) { ra.pause(); ra.srcObject = null; }
         const lph = document.getElementById('local-video-placeholder');
         const rph = document.getElementById('remote-video-placeholder');
         if (lph) lph.classList.remove('hidden');
         if (rph) rph.classList.remove('hidden');
+        document.getElementById('unlock-audio-btn').classList.add('hidden');
         if (hideOverlay) document.getElementById('call-overlay').classList.add('hidden');
         document.getElementById('incoming-call-modal').classList.add('hidden');
       }
@@ -1559,9 +1611,11 @@
         callType = type;
         callSeconds = 0;
         callMuted = false;
+        speakerOn = true;
         callCamOn = type === 'video';
         document.getElementById('call-mute-btn').classList.remove('bg-rose-600');
         document.getElementById('call-cam-btn').classList.toggle('bg-rose-600', !callCamOn);
+        document.getElementById('call-speaker-btn').className = 'w-12 h-12 rounded-full bg-emerald-500/80 hover:bg-emerald-500 flex items-center justify-center transition';
         document.getElementById('call-overlay').classList.remove('hidden');
         document.getElementById('call-type-label').textContent = type === 'video' ? 'Video Call' : 'Voice Call';
         document.getElementById('call-peer-title').textContent = `${peerObj.display_name} (${peerObj.unique_code || ''})`;
@@ -1583,9 +1637,9 @@
       }
 
       function startCallTimer() {
-        if (callTimerId) clearInterval(callTimerId);
+        if (callTimerId) return;
         callSeconds = 0;
-        document.getElementById('call-status-text').textContent = 'Connected';
+        document.getElementById('call-status-text').textContent = 'Connected (Audio Live)';
         callTimerId = setInterval(() => {
           callSeconds++;
           document.getElementById('call-timer').textContent = formatCallTime(callSeconds);
@@ -1593,40 +1647,62 @@
       }
 
       async function getLocalMedia(type) {
+        const audioOpts = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
         const constraints = type === 'video'
-          ? { audio: true, video: { facingMode } }
-          : { audio: true, video: false };
+          ? { audio: audioOpts, video: { facingMode } }
+          : { audio: audioOpts, video: false };
         rtcLocalStream = await navigator.mediaDevices.getUserMedia(constraints);
+        // Ensure every audio track is enabled
+        rtcLocalStream.getAudioTracks().forEach(t => { t.enabled = true; });
         if (type === 'video') {
           const lv = document.getElementById('local-video-preview');
           lv.srcObject = rtcLocalStream;
+          lv.muted = true;
           lv.classList.remove('hidden');
+          lv.play().catch(() => {});
           document.getElementById('local-video-placeholder').classList.add('hidden');
         }
         return rtcLocalStream;
       }
 
+      async function flushPendingIce() {
+        if (!peerConn || !peerConn.remoteDescription) return;
+        while (pendingIceCandidates.length > 0) {
+          const c = pendingIceCandidates.shift();
+          try { await peerConn.addIceCandidate(new RTCIceCandidate(c)); } catch (e) {}
+        }
+      }
+
       function createPeerConnection(targetUserId, rk) {
+        if (peerConn) return peerConn;
         peerConn = new RTCPeerConnection(RTC_CONFIG);
-        rtcRemoteStream = new MediaStream();
+        rtcRemoteAudioStream = new MediaStream();
+        rtcRemoteVideoStream = new MediaStream();
+
         const remoteAudio = document.getElementById('remote-audio');
         const remoteVideo = document.getElementById('remote-video');
-        remoteAudio.srcObject = rtcRemoteStream;
-        remoteVideo.srcObject = rtcRemoteStream;
 
         if (rtcLocalStream) {
           rtcLocalStream.getTracks().forEach(track => peerConn.addTrack(track, rtcLocalStream));
         }
 
         peerConn.ontrack = ev => {
-          ev.streams[0].getTracks().forEach(track => {
-            rtcRemoteStream.addTrack(track);
-            if (track.kind === 'video') {
-              remoteVideo.classList.remove('hidden');
-              document.getElementById('remote-video-placeholder').classList.add('hidden');
-            }
-          });
-          remoteAudio.play().catch(() => {});
+          const track = ev.track;
+          if (!track) return;
+          if (track.kind === 'audio') {
+            rtcRemoteAudioStream.addTrack(track);
+            remoteAudio.srcObject = rtcRemoteAudioStream;
+            remoteAudio.muted = !speakerOn;
+            remoteAudio.volume = 1.0;
+            unlockRemoteAudio();
+          } else if (track.kind === 'video') {
+            rtcRemoteVideoStream.addTrack(track);
+            remoteVideo.srcObject = rtcRemoteVideoStream;
+            remoteVideo.muted = true;
+            remoteVideo.classList.remove('hidden');
+            document.getElementById('remote-video-placeholder').classList.add('hidden');
+            remoteVideo.play().catch(() => {});
+          }
         };
 
         peerConn.onicecandidate = ev => {
@@ -1639,8 +1715,9 @@
           if (!peerConn) return;
           if (peerConn.connectionState === 'connected') {
             startCallTimer();
-          } else if (peerConn.connectionState === 'failed' || peerConn.connectionState === 'disconnected') {
-            showToast('Call disconnected', 'error');
+            unlockRemoteAudio();
+          } else if (peerConn.connectionState === 'failed') {
+            showToast('Call connection failed', 'error');
             cleanupWebRTC(true);
           }
         };
@@ -1653,10 +1730,12 @@
         callPeerUser = activePeer;
         callRoomKey = roomKeyFor(currentUser.user_id, activePeer.user_id);
         showCallUI(activePeer, type, 'Ringing...');
+        // Prime audio element inside user gesture
+        unlockRemoteAudio();
         try {
           await getLocalMedia(type);
         } catch (err) {
-          showToast('Allow microphone/camera permission to call.', 'error');
+          showToast('Allow microphone & camera permission to call.', 'error');
           cleanupWebRTC(true);
           return;
         }
@@ -1755,12 +1834,14 @@
         callPeerUser = from_user;
         callRoomKey = room_key;
         showCallUI(from_user, call_type, 'Connecting...');
+        // Prime audio element directly inside Accept click gesture
+        unlockRemoteAudio();
         try {
           await getLocalMedia(call_type);
           createPeerConnection(from_user.user_id, room_key);
           socket.emit('call_accept', { to_user_id: from_user.user_id, from_user_id: currentUser.user_id, room_key, call_type });
         } catch (err) {
-          showToast('Allow microphone/camera permission to answer.', 'error');
+          showToast('Allow microphone & camera permission to answer.', 'error');
           cleanupWebRTC(true);
         }
       });
@@ -1770,7 +1851,7 @@
         if (!callPeerUser) return;
         document.getElementById('call-status-text').textContent = 'Connecting...';
         const pc = createPeerConnection(from_user_id, room_key);
-        const offer = await pc.createOffer();
+        const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: call_type === 'video' });
         await pc.setLocalDescription(offer);
         socket.emit('call_offer', { to_user_id: from_user_id, from_user_id: currentUser.user_id, room_key, sdp: offer, call_type });
       });
@@ -1783,22 +1864,29 @@
 
       // Callee receives offer -> sends WebRTC answer
       socket.on('call_offer', async ({ from_user_id, room_key, sdp }) => {
-        if (!peerConn) createPeerConnection(from_user_id, room_key);
-        await peerConn.setRemoteDescription(new RTCSessionDescription(sdp));
-        const answer = await peerConn.createAnswer();
-        await peerConn.setLocalDescription(answer);
+        const pc = createPeerConnection(from_user_id, room_key);
+        await pc.setRemoteDescription(new RTCSessionDescription(sdp));
+        await flushPendingIce();
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
         socket.emit('call_answer', { to_user_id: from_user_id, from_user_id: currentUser.user_id, room_key, sdp: answer });
       });
 
       // Caller receives answer
       socket.on('call_answer', async ({ sdp }) => {
-        if (peerConn) await peerConn.setRemoteDescription(new RTCSessionDescription(sdp));
+        if (peerConn) {
+          await peerConn.setRemoteDescription(new RTCSessionDescription(sdp));
+          await flushPendingIce();
+        }
       });
 
-      // ICE candidates
+      // ICE candidates (queued until remoteDescription is set)
       socket.on('ice_candidate', async ({ candidate }) => {
-        if (peerConn && candidate) {
+        if (!candidate) return;
+        if (peerConn && peerConn.remoteDescription) {
           try { await peerConn.addIceCandidate(new RTCIceCandidate(candidate)); } catch (e) {}
+        } else {
+          pendingIceCandidates.push(candidate);
         }
       });
 
