@@ -12,7 +12,22 @@ const io = new Server(server, { cors: { origin: '*' } });
 
 app.use(cors());
 app.use(express.json());
-app.use(express.static(path.join(__dirname, 'public')));
+const PUBLIC_DIR = path.join(__dirname, 'public');
+app.use(express.static(PUBLIC_DIR));
+app.use(express.static(__dirname));
+
+function sendAppIndex(req, res) {
+  const candidates = [
+    path.join(PUBLIC_DIR, 'index.html'),
+    path.join(__dirname, 'index.html'),
+    path.join(__dirname, 'blankwork_app.html')
+  ];
+  for (const filePath of candidates) {
+    if (fs.existsSync(filePath)) return res.sendFile(filePath);
+  }
+  res.status(404).send('index.html not found. Make sure public/index.html is uploaded in your repository.');
+}
+app.get('/', sendAppIndex);
 
 // Normal JSON File Storage (No SQL)
 const DATA_DIR = path.join(__dirname, 'data');
