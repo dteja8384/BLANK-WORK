@@ -217,9 +217,70 @@ io.on('connection', socket => {
     socket.to(room_key).emit('notes_updated', { content });
   });
 
-  // WebRTC Signaling for Voice & Video Calls
-  socket.on('call_signal', ({ room_key, payload }) => {
-    if (room_key) socket.to(room_key).emit('call_signal', payload);
+  // Register logged-in user so incoming calls ring from any screen
+  socket.on('register_user', ({ user_id }) => {
+    if (!user_id) return;
+    socket.data.user_id = String(user_id).toLowerCase();
+    socket.join('user:' + socket.data.user_id);
+  });
+
+  // Real WebRTC Voice & Video Call Signaling
+  socket.on('call_invite', ({ to_user_id, from_user, room_key, call_type }) => {
+    if (!to_user_id || !from_user) return;
+    io.to('user:' + String(to_user_id).toLowerCase()).emit('call_incoming', {
+      from_user,
+      room_key,
+      call_type: call_type === 'video' ? 'video' : 'voice'
+    });
+  });
+
+  socket.on('call_accept', ({ to_user_id, from_user_id, room_key, call_type }) => {
+    if (!to_user_id) return;
+    io.to('user:' + String(to_user_id).toLowerCase()).emit('call_accepted', {
+      from_user_id,
+      room_key,
+      call_type
+    });
+  });
+
+  socket.on('call_decline', ({ to_user_id, from_user_id, room_key }) => {
+    if (!to_user_id) return;
+    io.to('user:' + String(to_user_id).toLowerCase()).emit('call_declined', {
+      from_user_id,
+      room_key
+    });
+  });
+
+  socket.on('call_offer', ({ to_user_id, from_user_id, room_key, sdp, call_type }) => {
+    if (!to_user_id || !sdp) return;
+    io.to('user:' + String(to_user_id).toLowerCase()).emit('call_offer', {
+      from_user_id,
+      room_key,
+      sdp,
+      call_type
+    });
+  });
+
+  socket.on('call_answer', ({ to_user_id, from_user_id, room_key, sdp }) => {
+    if (!to_user_id || !sdp) return;
+    io.to('user:' + String(to_user_id).toLowerCase()).emit('call_answer', {
+      from_user_id,
+      room_key,
+      sdp
+    });
+  });
+
+  socket.on('ice_candidate', ({ to_user_id, room_key, candidate }) => {
+    if (!to_user_id || !candidate) return;
+    io.to('user:' + String(to_user_id).toLowerCase()).emit('ice_candidate', {
+      room_key,
+      candidate
+    });
+  });
+
+  socket.on('call_end', ({ to_user_id, room_key }) => {
+    if (to_user_id) io.to('user:' + String(to_user_id).toLowerCase()).emit('call_ended', { room_key });
+    if (room_key) socket.to(room_key).emit('call_ended', { room_key });
   });
 });
 
